@@ -31,7 +31,7 @@ export const AVATAR_FRAMING: Record<AvatarId, AvatarFraming> = {
   hedgehog: { scale: 400 / 378, y: 0 },
   panda: { scale: 400 / 388, y: 0 },
   tiger: { scale: 400 / 388, y: 0 },
-  lion: { scale: 1, y: 0 },
+  lion: { scale: 400 / 388, y: 0 },
   elephant: { scale: 400 / 381, y: 50 / 381 },
   giraffe: { scale: 400 / 381, y: 50 / 381 },
   mouse: { scale: 400 / 381, y: 50 / 381 },

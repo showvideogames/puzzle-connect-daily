@@ -98,7 +98,7 @@ export function RecentFriendsActivity({
                 className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(258_90%_52%)]"
               >
                 <ProfileAvatar
-                  animalId={friend.animalId}
+                  name={friend.name} animalId={friend.animalId}
                   backgroundColor={friend.backgroundColor}
                   size={48}
                 />
