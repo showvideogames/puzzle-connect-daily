@@ -14,7 +14,7 @@ export const AVATAR_IDS = [
   "sloth", "deer", "basketball", "football", "soccer", "baseball-bat", "pizza", "hamburger", "ghost", "frankenstein",
 ] as const;
 
-export const RENDERABLE_AVATAR_IDS = [...AVATAR_IDS, 'hippo', 'corgi', 'lion-cub'] as const;
+export const RENDERABLE_AVATAR_IDS = [...AVATAR_IDS, 'hippo', 'corgi'] as const;
 export type AvatarId = (typeof RENDERABLE_AVATAR_IDS)[number];
 
 /** The picker's short list; the rest are one tap away. */
