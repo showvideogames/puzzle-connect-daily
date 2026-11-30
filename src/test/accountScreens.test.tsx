@@ -78,11 +78,12 @@ describe("ProfileForm", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("keeps the short list short until asked for all 30", () => {
+  it("keeps the short list short until asked for all available avatars", () => {
     render(<ProfileForm mode="setup" initial={newProfile()} onSave={vi.fn()} />);
     expect(screen.queryByRole("radio", { name: "Ghost" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show all 30 avatars" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show all \d+ avatars$/ }));
     expect(screen.getByRole("radio", { name: "Ghost" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Lion", exact: true })).toBeNull();
   });
 
   it("shows an avatar from outside the short list when editing it", () => {
