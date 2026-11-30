@@ -83,7 +83,7 @@ describe("ProfileForm", () => {
     expect(screen.queryByRole("radio", { name: "Ghost" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Show all \d+ avatars$/ }));
     expect(screen.getByRole("radio", { name: "Ghost" })).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "Lion", exact: true })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Lion" })).toBeNull();
   });
 
   it("shows an avatar from outside the short list when editing it", () => {
