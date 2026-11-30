@@ -14,6 +14,9 @@ export interface AvatarFraming {
 }
 
 export const AVATAR_FRAMING: Record<AvatarId, AvatarFraming> = {
+  hippo: { scale: 1, y: 0 },
+  corgi: { scale: 1, y: 0 },
+  'lion-cub': { scale: 1, y: 0 },
   bear: { scale: 0.92, y: 4.2 },
   owl: { scale: 0.95, y: 4 },
   fox: { scale: 0.94, y: 3.2 },
