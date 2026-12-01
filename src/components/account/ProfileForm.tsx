@@ -37,7 +37,7 @@ interface ProfileFormProps {
  * readers work without any code here.
  */
 export function ProfileForm({ mode, initial, onSave, onCancel, onLater, onDraftChange, onDirtyChange, notice }: ProfileFormProps) {
-  const availableAvatars = AVATAR_IDS.filter(id => id !== "lion");
+  const availableAvatars = ([...AVATAR_IDS, 'hippo', 'corgi'] as const).filter(id => id !== "lion");
   const [name, setName] = useState(initial.displayName ?? "");
   const [animalId, setAnimalId] = useState<AvatarId>(initial.animalId);
   const [color, setColor] = useState<ProfileColor>(initial.backgroundColor);
