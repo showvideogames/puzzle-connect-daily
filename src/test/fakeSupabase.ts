@@ -1173,6 +1173,7 @@ export class FakeSupabase {
           error: null,
         };
       }
+      case "get_own_personal_stats_history":
       case "get_own_completed_sessions": {
         const fmt = argFormat(args);
         const rows = this.tables.game_sessions
@@ -2074,7 +2075,7 @@ export class FakeSupabase {
 
     if (!row) {
       if (userId == null && (!deviceId || deviceId === "unknown")) return;
-      // First game in this format (migration 0003): only a win starts a streak.
+      // First game in this format (migration 0015): only a win starts a streak.
       rows.push({
         id: this._newId(),
         user_id: userId,

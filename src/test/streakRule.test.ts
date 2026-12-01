@@ -1,7 +1,7 @@
 /**
  * The streak counts consecutive days WON, per format.
  *
- * The real rule lives in the database (record_streak, migration 0003) and is
+ * The real rule lives in the database (record_streak, migration 0015) and is
  * checked there by e2e/scripts/verify-db.ts. This pins the in-memory fake to
  * the same answers, so every other suite that plays games against it sees
  * the streaks production would.

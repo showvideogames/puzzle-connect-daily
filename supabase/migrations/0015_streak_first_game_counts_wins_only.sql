@@ -17,6 +17,10 @@
 -- SECURITY DEFINER, search_path and its service_role-only grant.
 --
 -- Rollback: supabase/ops/streak-first-game/rollback.sql restores 0001's body.
+--
+-- Numbered 0015 (first written as 0003, before 0003_no_hint_streak and
+-- 0004-0014 landed). No migration after 0001 redefines record_streak, so
+-- 0001's body is still the live one this replaces.
 
 CREATE OR REPLACE FUNCTION public.record_streak(_user_id uuid, _device_id text, _won boolean, _local_date text, _format text DEFAULT 'full'::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER

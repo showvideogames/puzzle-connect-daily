@@ -1,12 +1,19 @@
-import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { AccountIcon as PersonIcon } from "./account/AccountIcon";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { toast } from "sonner";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import { ACCOUNTS_ENABLED, deleteMyAccount, signInWithPlatform } from "@/lib/platformSignIn";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 
+import { socialBetaOn } from "@/components/social/socialFlag";
+
+const SocialHeaderMenu = lazy(() => import("./social/SocialHeaderMenu"));
+
 interface PlayerAuthProps {
   user: AuthUser | null;
+  /** Header only: use the shared profile and pending requests when social is enabled. */
+  profileMenu?: boolean;
   onSignOut: () => void;
   forceOpen?: boolean;
   onForceClose?: () => void;
@@ -19,27 +26,10 @@ interface PlayerAuthProps {
    * row), so the dropdown grows rightward and stays on-screen.
    */
   dropdownAlign?: "left" | "right";
+  /** Adds "Edit profile" to the signed-in menu. Without it the menu is unchanged. */
+  onEditProfile?: () => void;
 }
 
-function PersonIcon({ filled, className }: { filled: boolean; className?: string }) {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-      <circle
-        cx="12" cy="8" r="4"
-        fill={filled ? "hsl(var(--foreground))" : "none"}
-        stroke="hsl(var(--foreground))"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M4 20c0-4 3.6-7 8-7s8 3 8 7"
-        fill={filled ? "hsl(var(--foreground))" : "none"}
-        stroke="hsl(var(--foreground))"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 /**
  * The account control: one "Sign In" that leaves for the shared sign-in page,
@@ -50,7 +40,7 @@ function PersonIcon({ filled, className }: { filled: boolean; className?: string
  * (see lib/platformSignIn.ts) this component renders nothing for a guest, so
  * the whole game is guest-only without any other change.
  */
-export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, hideTrigger = false, dropdownAlign = "right" }: PlayerAuthProps) {
+export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, hideTrigger = false, dropdownAlign = "right", onEditProfile, profileMenu = false }: PlayerAuthProps) {
   const [showAuth, setShowAuth] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -61,6 +51,10 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
   // email is the CURRENT one; user.email is what GoTrue stored at creation
   // and is only a fallback while the account is not known yet.
   const account = useCurrentAccount();
+  const useProfileMenu = profileMenu && socialBetaOn();
+  // The account menu also renders outside a router (tests, isolated mounts).
+  const inRouter = useInRouterContext();
+  const myPuzzlesClass = "block w-full text-left px-4 py-2.5 text-sm hover:bg-secondary transition-colors";
 
   // forceOpen opens whichever UI actually applies right now: the sign-in
   // dialog when signed out, the account dropdown when signed in, so an
@@ -85,8 +79,21 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
         setConfirmDelete(false);
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setShowDropdown(false);
+        setConfirmDelete(false);
+        dropdownRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+    }
+    const frame = requestAnimationFrame(() => dropdownRef.current?.querySelector<HTMLButtonElement>('[data-testid="account-menu"] button')?.focus());
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [showDropdown]);
 
   async function handleSignIn() {
@@ -116,13 +123,17 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
   if (user) {
     return (
       <div className="relative shrink-0" ref={dropdownRef}>
-        <button
+        {useProfileMenu ? (
+          <Suspense fallback={<span className="inline-flex h-11 w-11 items-center justify-center" aria-label="Loading profile"><PersonIcon filled /></span>}>
+            <SocialHeaderMenu key={user.id} onAccount={() => { setShowDropdown(true); setConfirmDelete(false); }} />
+          </Suspense>
+        ) : !hideTrigger && <button
           onClick={() => { setShowDropdown((v) => !v); setConfirmDelete(false); }}
           className="p-1 sm:p-2 rounded-lg hover:bg-secondary transition-colors duration-150 active:scale-95"
           aria-label="Account"
         >
-          <PersonIcon filled className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
+          <PersonIcon filled className="h-6 w-6" />
+        </button>}
 
         {showDropdown && (
           <div
@@ -133,6 +144,8 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
               minWidth: "220px",
               zIndex: 9999,
             }}
+            role="region"
+            aria-label="Account options"
             data-testid="account-menu"
           >
             <div className="px-4 py-3" style={{ borderBottom: "1px solid hsl(var(--border))" }}>
@@ -150,6 +163,19 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
             </div>
             {!confirmDelete ? (
               <div className="py-1">
+                {inRouter ? (
+                  <Link to="/my-puzzles" onClick={() => setShowDropdown(false)} className={myPuzzlesClass}>My puzzles</Link>
+                ) : (
+                  <a href="/my-puzzles" className={myPuzzlesClass}>My puzzles</a>
+                )}
+                {onEditProfile && (
+                  <button
+                    onClick={() => { setShowDropdown(false); onEditProfile(); }}
+                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary transition-colors"
+                  >
+                    Edit profile
+                  </button>
+                )}
                 <button
                   onClick={() => { setShowDropdown(false); onSignOut(); }}
                   className="w-full text-left px-4 py-2.5 text-sm hover:bg-secondary transition-colors"
@@ -209,7 +235,7 @@ export function PlayerAuth({ user, onSignOut, forceOpen = false, onForceClose, h
           className="p-1 sm:p-2 rounded-lg hover:bg-secondary transition-colors duration-150 active:scale-95 shrink-0"
           aria-label="Sign in"
         >
-          <PersonIcon filled={false} className="w-4 h-4 sm:w-5 sm:h-5" />
+          <PersonIcon filled={false} className="h-6 w-6" />
         </button>
       )}
 

@@ -40,16 +40,9 @@ export function submitButton(page: Page): Locator {
   return page.getByRole("button", { name: "Submit", exact: true });
 }
 
-/**
- * The mistake counter's spoken form — "4 of 4 mistakes remaining".
- *
- * MistakeDots renders the dots themselves `aria-hidden` and puts the real
- * announcement in a `role="status"` line, so this reads the same thing a
- * screen reader would. Filtered rather than taken bare, because toast
- * regions are also status live-regions.
- */
+/** The discoverable (non-live) life count, separate from guess announcements. */
 export function mistakesRemaining(page: Page): Locator {
-  return page.locator('[role="status"]').filter({ hasText: /mistakes remaining/ });
+  return page.getByTestId("lives-remaining");
 }
 
 /**
@@ -180,7 +173,26 @@ export async function solveAllCategories(page: Page, fixture: OfficialPuzzleFixt
   }
 }
 
-/** The end-of-game results block: headline, share row and stats controls. */
+/**
+ * The end-of-game results popup. It opens by itself when a game ends in
+ * front of the player; afterwards (and after a reload) "View Results" below
+ * the finished board reopens it.
+ */
+export function resultsDialog(page: Page): Locator {
+  return page.getByTestId("results-dialog");
+}
+
+export function viewResultsButton(page: Page): Locator {
+  return page.getByRole("button", { name: "View Results" });
+}
+
+/** Closes the results popup, back to the finished board. */
+export async function closeResults(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Close results" }).click();
+  await expect(resultsDialog(page)).toHaveCount(0);
+}
+
+/** The results popup's Share button. */
 export function shareButton(page: Page): Locator {
   return page.getByRole("button", { name: /Share Score|Copied!/ });
 }
@@ -222,10 +234,24 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 // Signing in lives in support/auth.ts: there is no login form to drive any
 // more, a test hands the app a real session from the local GoTrue instead.
 
-/** The localStorage progress blob for one attempt, or null. */
+/**
+ * The localStorage progress blob for one attempt, or null.
+ *
+ * Read under the CURRENT player's own key, exactly as the app does (see
+ * src/lib/progressOwner.ts): `acct:<user id>/` when signed in, otherwise
+ * `guest:<device id>/`. Repeated here rather than imported, for the same
+ * reason as AUTH_STORAGE_KEY in support/auth.ts.
+ */
 export async function readProgress(page: Page, storageId: string): Promise<Record<string, unknown> | null> {
   return page.evaluate((key) => {
-    const raw = window.localStorage.getItem(`connections-progress-${key}`);
+    let scope = `guest:${window.localStorage.getItem("rc-device-id") ?? "unknown"}/`;
+    try {
+      const session = JSON.parse(window.localStorage.getItem("rc-auth") ?? "null") as { user?: { id?: string } } | null;
+      if (session?.user?.id) scope = `acct:${session.user.id}/`;
+    } catch {
+      // no stored session: a guest
+    }
+    const raw = window.localStorage.getItem(`connections-progress-${scope}${key}`);
     return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
   }, storageId);
 }

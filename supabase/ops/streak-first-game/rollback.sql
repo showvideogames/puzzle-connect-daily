@@ -1,16 +1,16 @@
--- ROLLBACK for supabase/migrations/0003_streak_first_game_counts_wins_only.sql
+-- ROLLBACK for supabase/migrations/0015_streak_first_game_counts_wins_only.sql
 --
 -- Restores record_streak exactly as 0001_rainbow_baseline.sql defined it
 -- (a first game of either outcome starts the streak at 1/1). Run as one
 -- transaction in the Supabase SQL editor for the Rainbow project.
 --
--- Data: 0003 changes no existing rows, and neither does this. Rows created
--- while 0003 was live (a lost first game stored as 0/0) are left as they are
+-- Data: 0015 changes no existing rows, and neither does this. Rows created
+-- while 0015 was live (a lost first game stored as 0/0) are left as they are
 -- — they are correct under the documented rule.
 --
--- The second statement removes 0003 from the migration ledger, so a later
+-- The second statement removes 0015 from the migration ledger, so a later
 -- `supabase db push` would offer to apply it again. Leave it out if the
--- intent is to keep 0003 marked as applied.
+-- intent is to keep 0015 marked as applied.
 
 begin;
 
@@ -79,6 +79,6 @@ begin
 end;
 $$;
 
-delete from supabase_migrations.schema_migrations where version = '0003';
+delete from supabase_migrations.schema_migrations where version = '0015';
 
 commit;

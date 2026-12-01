@@ -1,0 +1,144 @@
+.personal-stats { color: #2b1042; border: 0; border-radius: 30px; max-width: 428px; font-family: 'Nunito Sans Variable', 'Nunito Sans', sans-serif; }
+.personal-stats-brand { display:flex; justify-content:space-between; align-items:center; padding:24px 20px 20px; flex-shrink:0; }
+.personal-stats-brand img { width:160px; height:auto; }
+.personal-stats-brand button { color:inherit; margin:0 10px 0 0; }
+.personal-stats-scroll { padding:0 20px 22px; }
+.personal-stats-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 28px; }
+.personal-stats-heading h2 { font-size:36px; font-weight:1000; letter-spacing:-1.2px; line-height:1.1; }
+.personal-stats-toggle { display:flex; flex-shrink:0; border-radius:999px; background:#eeebf7; padding:3px; }
+.personal-stats-toggle button { padding:9px 17px; border-radius:999px; font-size:18px; font-weight:800; color:#494157; }
+.personal-stats-toggle button[aria-pressed=true] { background:linear-gradient(110deg,#a32cf5,#8617df); color:white; box-shadow:0 2px 5px #8424b926; }
+.personal-stats button:focus-visible { outline:3px solid #a232ef; outline-offset:3px; }
+.personal-stats-body { display:grid; gap:16px; }
+.personal-stats-metrics,.personal-stats-achievements { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.personal-stats-metric { display:flex; align-items:center; gap:14px; padding:16px 14px; min-height:117px; border-radius:28px; background:linear-gradient(135deg,#fae8ff,#f2e5ff); }
+.personal-stats-metric:nth-child(2) { background:linear-gradient(135deg,#e2fce9,#d4f8df); }
+.personal-stats-metric:nth-child(3) { background:linear-gradient(135deg,#fff4df,#ffe8cb); }
+.personal-stats-metric:nth-child(4) { background:linear-gradient(135deg,#fffddb,#fff6ad); }
+.personal-stats-icon { width:36px; height:36px; flex-shrink:0; stroke-width:2; }
+.personal-stats-label { font-size:18px; font-weight:750; line-height:1.1; }
+.personal-stats-value { font-size:42px; line-height:1.1; font-weight:1000; letter-spacing:-1.5px; font-variant-numeric:tabular-nums; margin-top:5px; overflow-wrap:anywhere; }
+.personal-stats-achievement { overflow:hidden; text-align:center; border-radius:28px; background:linear-gradient(#eee3ff 45%,#f7f0ff 45%); box-shadow:0 4px 0 #e6d5ff; padding-bottom:16px; }
+.personal-stats-achievement.rainbow { background:linear-gradient(#dfe6ff 45%,#e9f2ff 45%); box-shadow:0 4px 0 #c4d9ff; }
+.personal-stats-achievement svg { width:100%; height:auto; display:block; }
+.personal-stats-achievement-label { font-size:23px; font-weight:900; line-height:1; margin:10px 0 6px; }
+.personal-stats-achievement-value { color:#821cce; font-size:56px; font-weight:1000; line-height:1; letter-spacing:-2px; overflow-wrap:anywhere; }
+.personal-stats-distribution { border:1.5px solid #dbd0e8; border-radius:28px; padding:14px 18px 18px; margin-top:3px; }
+.personal-stats-distribution h3 { font-size:26px; line-height:1.2; font-weight:1000; letter-spacing:-.65px; margin-bottom:16px; }
+.personal-stats-bar-row { display:flex; align-items:center; gap:18px; font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; }
+.personal-stats-bucket { width:18px; flex-shrink:0; text-align:center; }
+.personal-stats-track { flex:1; height:20px; border-radius:999px; background:#eee7f7; overflow:hidden; }
+.personal-stats-track > div { background:linear-gradient(90deg,#9028e7,#a334ef); }
+.personal-stats-count { min-width:30px; flex-shrink:0; text-align:right; }
+.dark .personal-stats { color:#f7edff; background:#24182f; }
+.dark .personal-stats-metric { background:#432951; }
+.dark .personal-stats-metric:nth-child(2) { background:#1b4430; }
+.dark .personal-stats-metric:nth-child(3) { background:#49301e; }
+.dark .personal-stats-metric:nth-child(4) { background:#423b19; }
+.dark .personal-stats-toggle { background:#41344e; }
+.dark .personal-stats-toggle button { color:#eee5f7; }
+.dark .personal-stats-achievement { background:linear-gradient(#46305b 45%,#352447 45%); box-shadow:0 4px 0 #61447c; }
+.dark .personal-stats-achievement.rainbow { background:linear-gradient(#28395c 45%,#23324c 45%); box-shadow:0 4px 0 #3c5481; }
+.dark .personal-stats-achievement-value { color:#ce8dff; }
+.dark .personal-stats-track { background:#463453; }
+.dark .personal-stats-distribution { border-color:#60476e; }
+@media(max-width:390px) {
+  .personal-stats-scroll { padding-left:16px; padding-right:16px; }
+  .personal-stats-heading h2 { font-size:30px; }
+  .personal-stats-toggle button { padding:8px 13px; font-size:16px; }
+  .personal-stats-metric { gap:10px; padding:14px 12px; min-height:108px; border-radius:24px; }
+  .personal-stats-label { font-size:16px; }
+  .personal-stats-value { font-size:36px; }
+  .personal-stats-icon { width:30px; height:30px; }
+  .personal-stats-distribution h3 { font-size:23px; }
+}
+/* Match the approved white surface independently of the game board theme. */
+.personal-stats { background:#fff; }
+@media(max-width:390px) {
+  .personal-stats-brand { padding:20px 18px 14px; }
+  .personal-stats-brand img { width:140px; }
+  .personal-stats-heading { margin-bottom:24px; }
+  .personal-stats-achievement-label { font-size:21px; }
+  .personal-stats-achievement-value { font-size:49px; }
+  .personal-stats-achievement { padding-bottom:14px; }
+}
+.personal-stats-metric:nth-child(1) .personal-stats-icon { color:#a331ff; }
+.personal-stats-metric:nth-child(2) .personal-stats-icon { color:#16c840; }
+.personal-stats-metric:nth-child(3) .personal-stats-icon { color:#ff7200; }
+.personal-stats-metric:nth-child(4) .personal-stats-icon { color:#f5a500; }
+
+.personal-stats-advanced h3 { font-size:26px; line-height:1.2; font-weight:1000; letter-spacing:-.65px; margin:4px 0 14px; }
+.personal-stats-advanced-toggle { position:relative; width:100%; min-height:66px; display:block; padding:16px 48px; border-radius:18px; background:linear-gradient(90deg,#ff57a9 0%,#ffcd4b 25%,#64cf97 50%,#57b8ed 75%,#ac6df0 100%); color:#fff; font-size:24px; font-weight:900; line-height:1.2; text-align:center; }
+.personal-stats-advanced-toggle svg { position:absolute; right:18px; top:calc(50% - 12.5px); width:25px; height:25px; }
+.personal-stats-advanced-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+.personal-stats-advanced-toggle:focus-visible { outline:3px solid #6d28d9; outline-offset:4px; }
+.dark .personal-stats-advanced-toggle:focus-visible { outline-color:#e7c5ff; }
+.personal-stats-advanced-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.personal-stats-advanced-card { padding:18px 16px; border-radius:28px; background:linear-gradient(135deg,#ffe8ef,#ffdae7); }
+.personal-stats-advanced-card dt { display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.personal-stats-advanced-card .personal-stats-label { line-height:1.2; }
+.personal-stats-advanced-card .personal-stats-value { margin-top:10px; }
+.personal-stats-advanced-icon { display:flex; width:36px; height:36px; flex-shrink:0; color:#d32a68; }
+.personal-stats-advanced-card.nohintstreak, .personal-stats-advanced-card.nohints { background:linear-gradient(135deg,#fae8ff,#f2e5ff); }
+.personal-stats-advanced-card.nohintstreak .personal-stats-advanced-icon, .personal-stats-advanced-card.nohints .personal-stats-advanced-icon { color:#a331ff; }
+.personal-stats-advanced-card.inorder { background:linear-gradient(135deg,#e2fce9,#d4f8df); }
+.personal-stats-advanced-card.inorder .personal-stats-advanced-icon { color:#168c39; }
+.personal-stats-advanced-card.reverserainbow { background:linear-gradient(135deg,#e4edff,#dce5ff); }
+/* Give the achievement rainbow a substantial, tightly framed icon slot. */
+.personal-stats-advanced-card.reverserainbow .personal-stats-advanced-icon { width:72px; height:40px; }
+.personal-stats-advanced-card.avgmistakes { background:linear-gradient(135deg,#fff4df,#ffe8cb); }
+.personal-stats-advanced-card.avgmistakes .personal-stats-advanced-icon { color:#c85d00; }
+.personal-stats-advanced-card:last-child:nth-child(odd) { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.personal-stats-advanced-card:last-child:nth-child(odd) dt { flex-direction:row; align-items:center; }
+.personal-stats-advanced-card:last-child:nth-child(odd) dd { margin-top:0; }
+.dark .personal-stats-advanced-card { background:#4b2638; }
+.dark .personal-stats-advanced-icon { color:#ff8bb3; }
+.dark .personal-stats-advanced-card.inorder { background:#1b4430; }
+.dark .personal-stats-advanced-card.inorder .personal-stats-advanced-icon { color:#70e793; }
+.dark .personal-stats-advanced-card.reverserainbow { background:#28395c; }
+.dark .personal-stats-advanced-card.avgmistakes { background:#49301e; }
+.dark .personal-stats-advanced-card.avgmistakes .personal-stats-advanced-icon { color:#ffb56f; }
+@media(max-width:390px) {
+  .personal-stats-advanced h3 { font-size:23px; }
+  .personal-stats-advanced-card { padding:16px 14px; border-radius:24px; }
+  .personal-stats-advanced-icon { width:32px; height:32px; }
+}
+
+@media(max-width:390px) {
+  .personal-stats-advanced-card.reverserainbow .personal-stats-advanced-icon { width:64px; height:36px; }
+}
+.personal-stats-insights { display:grid; gap:16px; margin-top:16px; }
+.personal-stats-insight { border:1.5px solid #dbd0e8; border-radius:28px; padding:20px 18px; }
+.personal-stats-insight h3 { margin:0 0 6px; font-size:23px; }
+.personal-stats-insight-caption { font-size:15px; line-height:1.35; font-weight:750; }
+.personal-stats-insight-note,.personal-stats-insight-empty { font-size:14px; line-height:1.45; margin-top:12px; }
+/* A single square card lets the chart carry its own labels. */
+.personal-stats-timing-card { aspect-ratio:1; display:flex; flex-direction:column; align-items:stretch; position:relative; }
+.personal-stats-pie { display:block; width:100%; min-height:0; flex:1; }
+.personal-stats-slice-name { font-size:16px; font-weight:800; }
+.personal-stats-slice-percent { font-size:25px; font-weight:1000; font-variant-numeric:tabular-nums; }
+.personal-stats-empty { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; padding:22px 0; font-size:16px; font-weight:750; }
+.personal-stats-empty > span { font-size:42px; line-height:1; }
+.personal-stats-color-counts dt { display:flex; align-items:center; gap:7px; font-weight:800; }
+.personal-stats-tie { align-self:center; font-size:13px; font-weight:800; }
+.personal-stats-color-leaders { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.personal-stats-color-chip { padding:7px 13px; border-radius:14px; font-size:22px; font-weight:900; color:#251336; }
+.personal-stats-color-counts { display:grid; gap:9px; margin-top:18px; }
+.personal-stats-color-counts > div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.personal-stats-color-counts dd { font-weight:900; font-variant-numeric:tabular-nums; }
+.personal-stats-color-dot { width:14px; height:14px; border-radius:4px; }
+.personal-stats-insights .yellow { background:#ffdf54; }.personal-stats-insights .green { background:#94dc54; }.personal-stats-insights .blue { background:#79b9ff; }.personal-stats-insights .red { background:#ff8d9d; }
+.dark .personal-stats-insight { border-color:#60476e; }
+@media(max-width:390px) { .personal-stats-insight { padding:18px 14px; border-radius:24px; } }
+
+.personal-stats-metric > div { min-width:0; }
+.personal-stats-rate .personal-stats-value { white-space:nowrap; overflow-wrap:normal; }
+@media(max-width:390px) { .personal-stats-rate .personal-stats-value { font-size:clamp(24px,8vw,36px); } }
+
+.dark .personal-stats-advanced-card.nohintstreak, .dark .personal-stats-advanced-card.nohints { background:#432951; }
+.dark .personal-stats-advanced-card.nohintstreak .personal-stats-advanced-icon, .dark .personal-stats-advanced-card.nohints .personal-stats-advanced-icon { color:#ce8dff; }
+
+.personal-stats-slice-compact, .personal-stats-slice-compact .personal-stats-slice-name { font-size:12px; font-weight:900; }
+
+.personal-stats-slice-majority .personal-stats-slice-name { font-size:20px; }
+.personal-stats-slice-majority .personal-stats-slice-percent { font-size:34px; }

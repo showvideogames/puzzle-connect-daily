@@ -75,6 +75,29 @@ const miniPuzzle: Puzzle = {
 
 const ALL_COLORS = ["Yellow", "Green", "Blue", "Red"] as const;
 
+describe("palette selection", () => {
+  it.each([fullPuzzle, miniPuzzle])("exposes exactly one selected tool and moves its outline without replacing buttons ($id)", (puzzle) => {
+    renderBoard(puzzle, { colorPaletteMode: true });
+    const select = screen.getByRole("button", { name: "Select mode" });
+    const row = select.parentElement!;
+    const buttons = Array.from(row.querySelectorAll("button"));
+    expect(select.getAttribute("aria-pressed")).toBe("true");
+    for (const target of [...buttons.slice(1), select]) {
+      fireEvent.click(target);
+      expect(row.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+      expect(target.getAttribute("aria-pressed")).toBe("true");
+      expect(row.querySelectorAll('svg[aria-hidden="true"] rect[stroke]')).toHaveLength(1);
+      expect(target.querySelector('svg[focusable="false"] rect[stroke]')).not.toBeNull();
+      const swatch = categorySwatches(puzzle.format === "mini" ? MINI_FORMAT : FULL_FORMAT)
+        .find(({ label }) => `${label} paint` === target.getAttribute("aria-label"));
+      expect(target.querySelector("svg rect")?.getAttribute("fill")).toBe(
+        swatch ? `hsl(var(--group-${swatch.difficulty}))` : "hsl(var(--foreground))"
+      );
+      expect(Array.from(row.querySelectorAll("button"))).toEqual(buttons);
+    }
+  });
+});
+
 function renderBoard(puzzle: Puzzle, settings: Partial<GameSettings>) {
   return render(
     <MemoryRouter>
@@ -195,14 +218,14 @@ describe("double-tap colouring still applies and removes a colour", () => {
     act(() => {
       fireEvent.click(within(picker).getByLabelText("Blue tile color"));
     });
-    // The painted fill is the pastel wash of Blue's solved-bar colour.
-    expect(btn.className).toContain("tile-paint-3");
+    // The outside annotation uses Blue without replacing the tile fill.
+    expect(btn.parentElement!.querySelector("[data-tile-mark=\"blue\"]")).not.toBeNull();
 
     const reopened = doubleTap(container, "g1");
     act(() => {
       fireEvent.click(within(reopened).getByLabelText("Remove tile color"));
     });
-    expect(btn.className).not.toContain("tile-paint-3");
+    expect(btn.parentElement!.querySelector("[data-tile-mark=\"blue\"]")).toBeNull();
   });
 
   it("paints a Full tile Yellow and then clears it", () => {
@@ -213,13 +236,13 @@ describe("double-tap colouring still applies and removes a colour", () => {
     act(() => {
       fireEvent.click(within(picker).getByLabelText("Yellow tile color"));
     });
-    expect(btn.className).toContain("tile-paint-1");
+    expect(btn.parentElement!.querySelector("[data-tile-mark=\"yellow\"]")).not.toBeNull();
 
     const reopened = doubleTap(container, "y1");
     act(() => {
       fireEvent.click(within(reopened).getByLabelText("Remove tile color"));
     });
-    expect(btn.className).not.toContain("tile-paint-1");
+    expect(btn.parentElement!.querySelector("[data-tile-mark=\"yellow\"]")).toBeNull();
   });
 
   it("paints a Mini tile from palette mode too", () => {
@@ -228,6 +251,6 @@ describe("double-tap colouring still applies and removes a colour", () => {
     // click reads it, exactly as it is for a player making two taps.
     act(() => { fireEvent.click(screen.getByLabelText("Red paint")); });
     act(() => { fireEvent.click(tileButton(container, "b1")); });
-    expect(tileButton(container, "b1").className).toContain("tile-paint-4");
+    expect(tileButton(container, "b1").parentElement!.querySelector("[data-tile-mark=\"red\"]")).not.toBeNull();
   });
 });
