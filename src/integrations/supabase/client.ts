@@ -33,11 +33,13 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(SUPABAS
     detectSessionInUrl: false,
   },
   global: {
-    fetch: renewingFetch(async () => {
-      if (!storedIdentity()) return null;
-      const { data } = await supabase.auth.refreshSession();
-      // The SDK handles terminal refresh errors. Never revoke a newer session here.
-      return data.session?.access_token ?? null;
+    fetch: renewingFetch({
+      refreshSession: async () => {
+        if (!storedIdentity()) return null;
+        const { data } = await supabase.auth.refreshSession();
+        // The SDK handles terminal refresh errors. Never revoke a newer session here.
+        return data.session ? { token: data.session.access_token, userId: data.session.user.id } : null;
+      },
     }, temporaryAuthRefusals((input, init) => fetch(input, init)), storedIdentity, () => authEpoch),
   },
 });
