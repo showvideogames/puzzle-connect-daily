@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # package.json declares "engines": { "node": ">=22" }; run on that floor.
       - uses: actions/setup-node@v4
