@@ -180,9 +180,10 @@ describe("shared header Create action", () => {
 
   it("reaches /create from the header's menu (the site-wide header has no Create button of its own)", async () => {
     renderShared({ onStatsClick: () => {}, onSettingsClick: () => {}, showHint: true, onHintClick: () => {} });
-    expect(within(screen.getByTestId("app-header")).queryByRole("link", { name: "Create a puzzle" })).toBeNull();
+    // Any capitalisation: the menu row became "Create A Puzzle" in pull request #128.
+    expect(within(screen.getByTestId("app-header")).queryByRole("link", { name: /create a puzzle/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    const create = within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: "Create a puzzle" });
+    const create = within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: "Create A Puzzle" });
     expect(create).toHaveAttribute("href", "/create");
   });
 

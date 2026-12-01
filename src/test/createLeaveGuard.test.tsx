@@ -132,7 +132,8 @@ describe("/create with the site header", () => {
     const menu = within(header()).getByRole("button", { name: "Menu" });
     await press(menu);
     const drawer = await screen.findByRole("dialog", { name: "Menu" });
-    await press(within(drawer).getByRole("link", { name: "Rainbow Mini" }));
+    // Menu cards carry a description after the label since pull request #128.
+    await press(within(drawer).getByRole("link", { name: /^Rainbow Mini/ }));
     const question = await screen.findByRole("alertdialog", { name: "Leave without creating your puzzle?" });
     fireEvent.click(within(question).getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(where()).toBe("/mini"));
@@ -143,14 +144,14 @@ describe("/create with the site header", () => {
     fireEvent.change(title(), { target: { value: "Weekend Mix" } });
     const menu = within(header()).getByRole("button", { name: "Menu" });
     await press(menu);
-    await press(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: "Puzzle archive" }));
+    await press(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: /^Puzzle Archive/ }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(asking()).toBeNull());
     await waitFor(() => expect(menu).toHaveFocus());
     expect(title().value).toBe("Weekend Mix");
 
     await press(menu);
-    await press(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: "Create a puzzle" }));
+    await press(within(await screen.findByRole("dialog", { name: "Menu" })).getByRole("link", { name: "Create A Puzzle" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull());
     expect(asking()).toBeNull();
     expect(where()).toBe("/create");
