@@ -33,14 +33,17 @@ Node 22 or newer (`engines` in `package.json`). Results below were recorded on `
 | Build | `npm run build` (output in `dist/`) | passes |
 | Schema and fixtures | `npm run e2e:db:verify` (in-process Postgres, no Docker) | passes |
 
-Known failures on `main` at that commit. Do not fix them inside unrelated work, and do not
-count them against your change; compare against this baseline instead.
+Historical failures at `6abf4de`:
 
 - `npm test`: `src/test/communityPuzzles.test.tsx` (2 tests, menu link labels),
   `src/test/createLeaveGuard.test.tsx` (2 tests, menu links not found),
   `src/test/customCommunity.test.tsx` (1 test, menu link not found).
 - `npm run lint`: 42 `no-explicit-any`, 14 `no-empty`, 2 `no-empty-object-type`,
   1 `no-control-regex`, 1 `no-require-imports`, spread over 21 files.
+
+The ordered local integration of #142 and #140 on main `ffc86084` passed all 2,315 unit tests.
+#142 corrected the five menu expectations above. Require a successful unit-test exit, including
+zero unhandled errors. For lint, compare against the current base and check for new findings.
 
 CI (`.github/workflows/e2e.yml`) runs on every pull request: typecheck, then
 `e2e:db:verify` and `db:rehearse-reset`, then the browser suite. CI does not run `npm test`
@@ -101,7 +104,7 @@ another game's tables Rainbow's.
 
 1. The change does what the issue asked and nothing outside its stated scope.
 2. `npm run typecheck` and `npm run build` pass; `npm run e2e:db:verify` passes.
-3. `npm test` and `npm run lint` show no failures beyond the baseline listed above.
+3. `npm test` exits successfully. `npm run lint` has no new findings compared with the current base.
 4. No puzzle content changed and no unreleased answer appears anywhere in the work.
 5. One draft pull request, written for a non-engineer: what changed, the commands you ran
    with their summary lines before and after, how to check it, risks, and how to roll back.
