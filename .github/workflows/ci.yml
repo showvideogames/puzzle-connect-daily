@@ -38,13 +38,18 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci
 
+      # Each check still runs and reports when an earlier one failed (as in
+      # e2e.yml): one run gives all three answers. The job fails if any does.
       - name: Typecheck
         run: npm run typecheck
 
       - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
 
       - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build
