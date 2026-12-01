@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useGamePageTheme } from "@/hooks/useGamePageTheme";
 import { FlaskConical, ChevronLeft, MessageSquarePlus, RotateCcw } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +17,7 @@ import { getBetaPuzzleById } from "@/lib/puzzles";
 import { resolvePlayablePuzzle } from "@/lib/puzzleVersion";
 import { loadProgress, clearProgress } from "@/lib/gameProgress";
 import { formatOf, progressStorageId } from "@/lib/puzzleFormat";
+import { useProgressOwner, type ProgressOwner } from "@/lib/progressOwner";
 import { resetBetaPlaytest } from "@/lib/betaPlaytest";
 import { Puzzle } from "@/lib/types";
 import { loadSettings, saveSettings, GameSettings } from "@/lib/settings";
@@ -28,12 +30,15 @@ type ModalName = "help" | "settings" | "feedback" | "betaFeedback" | null;
 // The beta progress key for a puzzle, namespaced by its own format so a
 // Mini beta can never share a blob with a Full one. Identical to the old
 // literal `beta:<id>` for a Full puzzle — see progressStorageId.
-function betaStorageKey(puzzle: Pick<Puzzle, "id" | "format">) {
-  return progressStorageId(puzzle.id, formatOf(puzzle), "beta");
+function betaStorageKey(puzzle: Pick<Puzzle, "id" | "format">, owner: ProgressOwner | null) {
+  return progressStorageId(puzzle.id, formatOf(puzzle), "beta", owner);
 }
 
 export default function BetaPuzzle() {
+  useGamePageTheme();
   const { puzzleId } = useParams<{ puzzleId: string }>();
+  // Whose browser progress this page reads (lib/progressOwner.ts).
+  const owner = useProgressOwner();
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
@@ -75,7 +80,7 @@ export default function BetaPuzzle() {
         // Same version-pin resolution the Daily/Archive pages use, but keyed
         // to the beta-only progress namespace so this never reads (or
         // collides with) the puzzle's official progress blob.
-        setPuzzle(resolvePlayablePuzzle(p, betaStorageKey(p)));
+        setPuzzle(resolvePlayablePuzzle(p, betaStorageKey(p, owner)));
         setLoading(false);
         trackEvent("beta_puzzle_opened", { puzzle_id: p.id });
       })
@@ -85,7 +90,7 @@ export default function BetaPuzzle() {
         setLoading(false);
       });
     return () => clearTimeout(timeout);
-  }, [puzzleId]);
+  }, [puzzleId, owner]);
 
   const handleSettingsChange = (s: GameSettings) => {
     setSettings(s);
@@ -102,7 +107,7 @@ export default function BetaPuzzle() {
       return;
     }
     await resetBetaPlaytest(puzzle.id);
-    clearProgress(betaStorageKey(puzzle));
+    clearProgress(betaStorageKey(puzzle, owner));
     trackEvent("beta_puzzle_reset", { puzzle_id: puzzle.id });
     // Simplest correct way to give every piece of GameBoard/useGame state a
     // genuinely fresh start (selections, shuffled board, tile colors, guess
@@ -110,9 +115,9 @@ export default function BetaPuzzle() {
     // then re-fetches the CURRENT version, exactly matching "reload the
     // newest current version as a completely fresh playtest."
     window.location.reload();
-  }, [puzzle]);
+  }, [puzzle, owner]);
 
-  const currentPlaytestId = puzzle ? loadProgress(betaStorageKey(puzzle))?.gameSessionId ?? null : null;
+  const currentPlaytestId = puzzle ? loadProgress(betaStorageKey(puzzle, owner))?.gameSessionId ?? null : null;
 
   return (
     <div className="min-h-screen flex flex-col items-center pt-2 pb-12">
@@ -134,10 +139,10 @@ export default function BetaPuzzle() {
         simplifiedIcons
         wideHeader
       />
-      <div className="w-full max-w-[840px] border-b border-border mb-3" />
+      <div className="w-full max-w-[840px] border-b border-border mb-1 md:mb-3" />
 
-      <div className="w-full max-w-[840px] px-4 mb-2">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2 mt-2">
+      <div className="w-full max-w-[840px] px-4 mb-1 sm:mb-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2 mt-1 sm:mt-2">
           <button
             onClick={() => navigate("/beta")}
             className="w-[68px] sm:w-[88px] shrink-0 inline-flex items-center justify-center gap-0.5 whitespace-nowrap h-8 sm:h-9 rounded-full border border-border bg-card
@@ -148,7 +153,7 @@ export default function BetaPuzzle() {
             Beta
           </button>
           <h1 className="min-w-0 text-center overflow-hidden whitespace-nowrap text-ellipsis
-            font-tile font-bold tracking-tight text-foreground text-[clamp(1.5rem,8vw,2rem)] sm:text-3xl">
+            font-tile font-bold tracking-tight text-foreground text-[clamp(1.375rem,6.5vw,1.75rem)] sm:text-3xl">
             {puzzle?.title?.trim() || "Playtest"}
           </h1>
           <div className="w-[68px] sm:w-[88px] shrink-0" />
@@ -159,11 +164,12 @@ export default function BetaPuzzle() {
             one. Not shown on the not-found state, which has no game to
             disclaim anything about. */}
         {puzzle && !error && (
-          <div className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs sm:text-sm font-medium
+          <div className="mt-1 sm:mt-2 flex items-center justify-center gap-1.5 text-center text-xs sm:text-sm font-medium
             text-amber-800 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-900/30 border border-amber-300/60 dark:border-amber-800/60
             rounded-full px-3 py-1.5 mx-auto w-fit">
             <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-            Playtest Puzzle — Results won't affect your official stats or streak.
+            <span className="sm:hidden">Playtest — won't affect your stats or streak.</span>
+            <span className="hidden sm:inline">Playtest Puzzle — Results won't affect your official stats or streak.</span>
           </div>
         )}
       </div>
@@ -220,7 +226,7 @@ export default function BetaPuzzle() {
         </div>
       )}
 
-      <TutorialModal open={activeModal === "help"} onClose={() => setActiveModal(null)} />
+      <TutorialModal format={formatOf(puzzle)} open={activeModal === "help"} onClose={() => setActiveModal(null)} />
       <SettingsModal
         open={activeModal === "settings"}
         onClose={() => setActiveModal(null)}

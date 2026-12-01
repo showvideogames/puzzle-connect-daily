@@ -53,19 +53,15 @@ html {
     --group-3-fg: 45 5.128% 15.294%;
     --group-4: 5 74% 67%;
     --group-4-fg: 45 5.128% 15.294%;
-    /* How much of a category color a hand-painted tile shows (see
-       .tile-paint-N below): a soft pastel wash of the color rather than the
-       solved bar's solid fill. Like --group-1..4 it deliberately has no
-       .dark override, so a painted tile is the same pastel in both themes. */
+    /* Light-mode annotation mix; dark tiles use muted charcoal tints. */
     --tile-paint-mix: 45%;
 
     /* Tile colors */
     --tile: 36 18% 88%;
-    /* Selected tile: matches the reference mockup's selected-tile color
-       exactly (#3E3832). Light mode only — dark mode's own value below is
-       untouched. */
-    --tile-selected: 30 11% 22%;
-    --tile-selected-fg: var(--action-primary-fg);
+    /* Selected tile: neutral graphite (#363636) with pure white text.
+       Light mode only; dark mode keeps its own values below. */
+    --tile-selected: 0 0% 21.1764705882%;
+    --tile-selected-fg: 0 0% 100%;
 
     /* Brand purple used by the Submit button when enabled — same values in
        light and dark (a fixed brand color, not a theme-adaptive token). */
@@ -98,33 +94,34 @@ html {
   }
 
   .dark {
-    --background: 220 15% 10%;
-    --foreground: 40 15% 90%;
+    --background: 0 0% 9%;
+    /* Primary whites are neutral; muted/disabled tokens stay subdued. */
+    --foreground: 0 0% 100%;
 
-    --card: 220 15% 13%;
-    --card-foreground: 40 15% 90%;
+    --card: 0 0% 12%;
+    --card-foreground: var(--foreground);
 
-    --popover: 220 15% 13%;
-    --popover-foreground: 40 15% 90%;
+    --popover: 0 0% 12%;
+    --popover-foreground: var(--foreground);
 
-    --primary: 40 15% 90%;
-    --primary-foreground: 220 15% 10%;
+    --primary: var(--foreground);
+    --primary-foreground: 0 0% 9%;
 
-    --secondary: 220 12% 18%;
-    --secondary-foreground: 40 15% 90%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: var(--foreground);
 
-    --muted: 220 10% 20%;
-    --muted-foreground: 40 5% 55%;
+    --muted: 0 0% 18%;
+    --muted-foreground: 0 0% 65%;
 
-    --accent: 220 12% 18%;
-    --accent-foreground: 40 15% 90%;
+    --accent: 0 0% 18%;
+    --accent-foreground: var(--foreground);
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 10% 22%;
-    --input: 220 10% 22%;
-    --ring: 40 15% 90%;
+    --border: 0 0% 27%;
+    --input: 0 0% 27%;
+    --ring: var(--foreground);
 
     /* Solved category colors (--group-1..4 and their -fg text pair) are
        DELIBERATELY not redeclared here — dark mode used to have its own
@@ -137,20 +134,21 @@ html {
        behind while the background reverts to the light value would make
        the solved-category text illegible. */
 
-    --tile: 220 12% 18%;
-    --tile-selected: 40 15% 85%;
-    --tile-selected-fg: 220 15% 10%;
+    --tile: 0 0% 16%;
+    --tile-selected: 0 0% 30%;
+    --tile-selected-fg: var(--foreground);
 
-    /* Same fixed brand purple as light mode — not theme-adaptive. */
+    /* The flat Submit keeps the brand hue; a slightly deeper fill gives
+       its white normal-size label at least 4.5:1 contrast. */
+    --submit-flat: 258 82% 62%;
+
+    /* Preserve the shared brand gradient tokens for other uses. */
     --brand-purple-from: 255 92% 76%;
     --brand-purple-to: 258 90% 66%;
 
-    /* Redesign tokens: dark mode must render exactly as it did before this
-       redesign, so these are NOT a new dark palette — each one aliases an
-       existing, already-correct dark token as a defensive fallback. The
-       handful of components whose old dark look needs more precision than a
-       generic alias (mistake dots, Shuffle/Clear, Submit) get explicit
-       `dark:`-prefixed overrides at the component level instead. */
+    /* Semantic aliases keep primary whites in sync while preserving dark
+       surfaces and the separate muted/disabled palette. Component-level
+       dark overrides still handle mistake dots, Shuffle/Clear and Submit. */
     --ink: var(--foreground);
     --slate: var(--muted-foreground);
     --pebble: var(--muted-foreground);
@@ -164,14 +162,37 @@ html {
     --disabled-bg: var(--muted);
     --disabled-fg: var(--muted-foreground);
 
-    --sidebar-background: 220 15% 10%;
-    --sidebar-foreground: 40 15% 90%;
-    --sidebar-primary: 40 15% 90%;
-    --sidebar-primary-foreground: 220 15% 10%;
-    --sidebar-accent: 220 12% 18%;
-    --sidebar-accent-foreground: 40 15% 90%;
-    --sidebar-border: 220 10% 22%;
+    --sidebar-background: var(--background);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--foreground);
+    --sidebar-primary-foreground: var(--background);
+    --sidebar-accent: var(--secondary);
+    --sidebar-accent-foreground: var(--foreground);
+    --sidebar-border: var(--border);
     --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  /* Layout refresh preview — the Full Daily page only (Index toggles the
+     class; Mini and every other page never get it). A white page with
+     neutral greys in place of the warm cream, light mode only. The category
+     colours, selected tile and Submit purple are untouched; tiles keep their
+     border and get a slightly firmer shadow so they still read as buttons on
+     white. */
+  html.layout-refresh:not(.dark) {
+    --background: 0 0% 100%;
+    --card: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --secondary: 0 0% 94%;
+    --muted: 0 0% 95%;
+    --accent: 0 0% 94%;
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
+    --divider: 0 0% 91%;
+    --tile-bg: 0 0% 100%;
+    --tile-border: 0 0% 87%;
+    --action-secondary-bg: 0 0% 93%;
+    --disabled-bg: 0 0% 94%;
+    --disabled-fg: 0 0% 62%;
   }
 }
 
@@ -193,7 +214,7 @@ html {
        a single source of truth and no risk of one class silently
        overriding the other. */
     @apply rounded-[clamp(11px,1.2vw,14px)] uppercase tracking-wide
-      cursor-pointer select-none transition-all duration-200 ease-out
+      cursor-pointer select-none transition-[background-color,border-color,box-shadow,transform,scale,opacity] duration-200 ease-out
       flex items-center justify-center text-center px-2 py-4;
   }
 
@@ -208,35 +229,200 @@ html {
     color: hsl(var(--ink));
     box-shadow: 0 1px 2px rgba(30, 25, 20, 0.04), 0 2px 6px rgba(30, 25, 20, 0.05);
   }
+  /* Give the small gray game buttons the same low-key lift as the word
+     tiles, without giving a disabled control an active-looking shadow. */
+  .game-side-control:enabled {
+    border: 1px solid hsl(var(--tile-border));
+    box-shadow: 0 1px 2px rgb(30 25 20 / 0.06), 0 2px 5px rgb(30 25 20 / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.45);
+  }
+  .dark .game-side-control:enabled {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .game-side-control:enabled:focus-visible {
+    box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+      0 1px 2px rgb(30 25 20 / 0.06), 0 2px 5px rgb(30 25 20 / 0.08);
+  }
+  .dark .game-side-control:enabled:focus-visible {
+    box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+      0 1px 3px rgb(0 0 0 / 0.24);
+  }
+  /* Deb’s supplied alpha image. No hand-redrawn curves or arrowheads. */
+  .game-shuffle-glyph {
+    background-color: currentColor;
+    -webkit-mask: url("./assets/shuffle-reference.png") center / contain no-repeat;
+    mask: url("./assets/shuffle-reference.png") center / contain no-repeat;
+    pointer-events: none;
+  }
+  /* A long tile word split over two lines (WordTile's splitLongWords): the
+     hyphen is generated, not part of the word's text, and has empty alt text
+     so screen readers read the word whole. */
+  .tile-split-head::after {
+    content: "-";
+    content: "-" / "";
+  }
+  html.layout-refresh:not(.dark) .cloud-tile {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 3px 8px rgba(0, 0, 0, 0.06);
+  }
+  /* Flat dark tiles: no bevel, gradient or drop shadow. Keyboard focus
+     retains its crisp offset ring, separate from the selection border. */
+  .dark button.tile-base {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000);
+  }
   .dark .cloud-tile {
-    background: linear-gradient(145deg, #2c2933, #232029);
-    border: 1px solid rgba(255,255,255,0.07);
-    color: #e6e7fb;
-    box-shadow: 0 10px 24px rgba(0,0,0,0.42), 0 3px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+    background: hsl(var(--tile));
+    color: hsl(var(--foreground));
   }
-  .dark .cloud-tile:active {
-    transform: translateY(1px) scale(0.99);
-    box-shadow: 0 5px 12px rgba(0,0,0,0.4), inset 0 2px 5px rgba(0,0,0,0.35);
+  .dark .tile-neutral {
+    border: 2px solid hsl(var(--tile-border));
   }
-
-  /* Background of a tile the player has hand-painted a category color onto
-     (WordTile.tsx's COLOR_STYLES). A soft, "shaded-in" pastel of the
-     category's own --group-N — the same variable the solved bar and the
-     paint swatches use, so the hue is unmistakably that category, just
-     lighter — rather than the bar's solid fill, so a note-to-self color
-     reads as a note and not as an already-solved group.
-
-     Mixed with white, not with the tile's own background: an earlier
-     translucent version (a fixed hex at 35% alpha) let the tile behind show
-     through, which made the same paint a pale wash in light mode and a muddy
-     dark tone in dark mode. Mixing toward white gives one pastel in both
-     themes, on which --group-N-fg's dark ink stays crisp. Only the
-     background changes here; text color, borders and selection are the
-     button's own classes. */
-  .tile-paint-1 { background-color: color-mix(in srgb, hsl(var(--group-1)) var(--tile-paint-mix), white); }
-  .tile-paint-2 { background-color: color-mix(in srgb, hsl(var(--group-2)) var(--tile-paint-mix), white); }
-  .tile-paint-3 { background-color: color-mix(in srgb, hsl(var(--group-3)) var(--tile-paint-mix), white); }
-  .tile-paint-4 { background-color: color-mix(in srgb, hsl(var(--group-4)) var(--tile-paint-mix), white); }
+  .dark .tile-neutral[aria-pressed="true"],
+  .dark .tile-neutral.animate-tile-matched {
+    background: hsl(var(--tile-selected));
+    border-color: hsl(var(--foreground));
+    color: hsl(var(--tile-selected-fg));
+  }
+  /* Highlights stay inside each tile's own box, except that an outline may
+     reach past it: a selected rainbow's by its stroke less
+     --tile-rainbow-inset (2px, 3px at md) in either theme, and dark's other
+     selections by --tile-stroke-out (1-2px). Adjacent selected tiles keep 2px
+     of page between them at the tightest gaps, and nothing reaches past a tile
+     on the narrow tablet. The --tile-bar-* tokens hold cqw, which resolves
+     where they are used, so they work on the button and the bar, whose
+     container is the shell, but not on the shell itself. */
+  .tile-shell {
+    --tile-selection-ink: #000;
+    --tile-radius: clamp(11px,1.2vw,14px);
+    --tile-stroke: 3px;
+    --tile-stroke-out: 1px;
+    --tile-rainbow-inset: 1px;
+    --tile-bar-height: clamp(7px, 9cqw, 13px);
+    --tile-bar-bottom: clamp(3px, 3cqw, 5px);
+    --tile-bar-border: clamp(1px, 1cqw, 2px);
+  }
+  .dark .tile-shell { --tile-selection-ink: #fff; }
+  @media (min-width: 768px) {
+    .tile-shell { --tile-stroke: 4px; --tile-stroke-out: 2px; }
+  }
+  /* z-index: these spans come before the `relative` button in the DOM. Their
+     transition matches the lifted button's, which .tile-base sets to 200ms. */
+  .tile-color-outline {
+    z-index: 1;
+    transition: scale 200ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  /* Ordinary annotations: retain the existing pastel treatment in light
+     mode, and use a restrained tint over charcoal in dark mode. Only a
+     selected dark annotation shows this band. */
+  .tile-shell[data-tile-kind="ordinary"] > .tile-color-outline { display: none; }
+  .tile-neutral[data-tile-color="yellow"] { --mark-color: var(--group-1); --mark-tint: #49422b; }
+  .tile-neutral[data-tile-color="green"] { --mark-color: var(--group-2); --mark-tint: #304534; }
+  .tile-neutral[data-tile-color="blue"] { --mark-color: var(--group-3); --mark-tint: #263b48; }
+  .tile-neutral[data-tile-color="red"] { --mark-color: var(--group-4); --mark-tint: #493032; }
+  .tile-neutral[data-tile-color] {
+    background: color-mix(in srgb, hsl(var(--mark-color)) var(--tile-paint-mix), white);
+    color: hsl(var(--ink));
+    border-color: transparent;
+    /* Match the unmarked light tile so painting/erasing cannot change its
+       intrinsic height on narrow screens. Outlines paint over this box. */
+    border-width: 1px;
+  }
+  .dark .tile-neutral[data-tile-color] {
+    background: var(--mark-tint);
+    border-width: 2px;
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--mark-color));
+  }
+  /* Selection keeps the annotation's fill. A separate neutral stroke covers
+     this border, at the tile's edge in light and reaching past it in dark;
+     dark's color band sits inside it. */
+  .tile-neutral[data-tile-color][aria-pressed="true"] {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .dark .tile-neutral[data-tile-color][aria-pressed="true"] {
+    background: var(--mark-tint);
+    border-color: hsl(var(--mark-color));
+    box-shadow: none;
+  }
+  /* Light unmarked selection is fill only, from the button's own classes.
+     Dark adds a bold edge; its small outward shadow fits the compact gaps. */
+  .dark .tile-neutral:not([data-tile-color])[aria-pressed="true"] {
+    border-color: var(--tile-selection-ink);
+    box-shadow: 0 0 0 1px var(--tile-selection-ink);
+  }
+  @media (min-width: 768px) {
+    .dark .tile-neutral:not([data-tile-color])[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tile-selection-ink); }
+  }
+  /* Non-wide Full boards keep gap 6 at md, so the outline stays at the phone
+     size. */
+  @media (min-width: 768px) {
+    .gap-1\.5:not(.md\:gap-3) > .tile-shell { --tile-stroke: 3px; }
+  }
+  /* At these widths the wide Full board runs edge to edge (no side margin from
+     768 to about 846; the upper bound's extra width covers an always-visible
+     scrollbar), so nothing may reach past a tile. The outline sits on the tile
+     and the rainbow insets by the same amount, selected or not. */
+  @media (min-width: 768px) and (max-width: 864.98px) {
+    .md\:gap-3 > .tile-shell { --tile-rainbow-inset: var(--tile-stroke); --tile-stroke-out: 0px; }
+    .dark .md\:gap-3 > .tile-shell > .tile-neutral:not([data-tile-color])[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tile-selection-ink); }
+  }
+  .tile-selection-outline {
+    inset: 0;
+    border: var(--tile-stroke) solid var(--tile-selection-ink);
+    border-radius: var(--tile-radius);
+    z-index: 1;
+    transition: scale 200ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  /* Dark's white outline reaches past the tile by the same amount as a plain
+     selected tile's, so every selected ordinary tile has one outer size. */
+  .dark .tile-selection-outline {
+    inset: calc(-1 * var(--tile-stroke-out));
+    border-radius: calc(var(--tile-radius) + var(--tile-stroke-out));
+  }
+  /* Dark ordinary annotations gain a color band on selection, directly inside
+     the neutral stroke. Derived from the stroke, so on every board 2px stay
+     visible and the band runs 1px under the stroke, where no dark seam can
+     show between them at any pixel position. Light shows the stroke alone. */
+  .dark .tile-shell[data-tile-kind="ordinary"][data-tile-selected="true"] > .tile-color-outline {
+    display: block;
+    inset: calc(var(--tile-stroke) - var(--tile-stroke-out) - 1px);
+    border-width: 3px;
+    border-radius: max(calc(var(--tile-radius) - var(--tile-stroke) + var(--tile-stroke-out) + 1px), 2px);
+  }
+  /* Both themes: the outline starts where the rainbow face's rim ends. */
+  .tile-shell[data-tile-kind="rainbow"] > .tile-selection-outline {
+    inset: calc(var(--tile-rainbow-inset) - var(--tile-stroke));
+    border-radius: calc(var(--tile-radius) + var(--tile-stroke) - var(--tile-rainbow-inset));
+  }
+  /* A rainbow's color mark. It sits inside the button, so it lifts with the
+     tile, stays clear of the selection outline and takes taps as the tile. */
+  .tile-color-bar {
+    inset-inline: 18%;
+    bottom: var(--tile-bar-bottom);
+    height: var(--tile-bar-height);
+    border: var(--tile-bar-border) solid #fff;
+    border-radius: calc(var(--tile-bar-height) * 0.35);
+  }
+  /* The bar's own richer colors, from the approved mockup, in both themes. */
+  .tile-bar-red { background-color: #E8262B; }
+  .tile-bar-yellow { background-color: #FFC20E; }
+  .tile-bar-green { background-color: #1FAE4B; }
+  .tile-bar-blue { background-color: #1E6FF0; }
+  .tile-keyboard-focus:focus-visible {
+    outline: 2px dashed currentColor;
+    outline-offset: -8px;
+  }
+  .dark button.game-secondary {
+    background: transparent;
+    border-color: hsl(0 0% 44%);
+  }
+  .dark button.game-secondary:hover:not(:disabled) {
+    background: hsl(var(--muted));
+  }
+  .dark .game-submit {
+    background: hsl(var(--submit-flat));
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000);
+  }
 }
 
 @keyframes shake {
@@ -315,19 +501,20 @@ html {
 
 /* Shared by .rainbow-tile-static below, the reduced-motion override above,
    and the solved-rainbow-card/popup elements in GameBoard.tsx that also
-   respect the Rainbow Animation setting. A smoothly blended diagonal
-   gradient (loosely based on the Share/Result grid's yellow/green/blue/
-   purple/red palette, ResultGrid.tsx's RAINBOW_GRADIENT) rather than
-   distinct color bands — meant to read as one designed background, not
-   five rainbow stripes. */
+   respect the Rainbow Animation setting. The approved mockup's brighter
+   blend, warm toward the upper left, blue and purple toward the lower
+   right — meant to read as one designed background, not rainbow stripes. */
 :root {
   --rainbow-static-gradient: linear-gradient(
     135deg,
-    #F6D968 0%,
-    #A8D783 22%,
-    #7DB9DD 46%,
-    #A98DDB 70%,
-    #E9786D 100%
+    #FF5F57 0%,
+    #FDBC53 20%,
+    #F4F050 32%,
+    #7FEF85 45%,
+    #2BACF9 60%,
+    #4578FD 70%,
+    #8B55FB 82%,
+    #E043FC 100%
   );
 }
 
@@ -347,11 +534,81 @@ html {
   animation: rainbow-shift 3s ease-in-out infinite;
 }
 
+/* One clock for every Rainbow tile on a board. Moving a node restarts its own
+   CSS animation, so a dragged tile fell out of step; these tiles own no
+   animation and read a position animated once on the wrapper around the grid.
+   It is the wrapper, not the grid, because .animate-shake on the grid would
+   replace the grid's animation. Only board tiles join this clock, so other
+   Rainbow elements keep their own animation. The @supports test only admits
+   browsers that also have @property; older ones keep the per-tile animation. */
+@property --rainbow-shift-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+@keyframes rainbow-shift-shared {
+  0% { --rainbow-shift-x: 0%; }
+  50% { --rainbow-shift-x: 100%; }
+  100% { --rainbow-shift-x: 0%; }
+}
+@supports (transition-behavior: allow-discrete) {
+  div:has(> .grid > .tile-shell > .rainbow-tile) { animation: rainbow-shift-shared 3s ease-in-out infinite; }
+  .tile-shell > .rainbow-tile {
+    animation: none;
+    background-position: var(--rainbow-shift-x) 50%;
+  }
+}
+
 /* "Rainbow Animation" setting off — its own static treatment (not the
    animated gradient frozen in place). Applied instead of .rainbow-tile,
    never alongside it. */
 .rainbow-tile-static {
   background-image: var(--rainbow-static-gradient);
+}
+
+/* WordTile's rainbow button, wherever its art comes from. It sits out here
+   because .rainbow-tile's `background` shorthand would beat a rule in @layer
+   utilities. The art stops at a transparent rim so the whole tile stays
+   tappable. !important because a themed tile's inline `background` shorthand
+   resets the clip and origin. The art is positioned from the outer edge, so
+   the rim never holds wrapped art and the art is identical selected and
+   unselected. On a selected tile it runs under the outline, which hides that
+   rim, so no seam can show at a fractional pixel position. */
+.tile-rainbow-face {
+  border: var(--tile-rainbow-inset) solid transparent;
+  background-clip: padding-box !important;
+  background-origin: border-box !important;
+}
+.tile-shell[data-tile-selected="true"] > .tile-rainbow-face { background-clip: border-box !important; }
+/* A marked rainbow's focus ring moves out to run just inside the rim, clear
+   of the bar instead of through it. */
+.tile-rainbow-face:has(> .tile-color-bar):focus-visible {
+  outline-offset: calc(-1 * var(--tile-rainbow-inset) - 2px);
+}
+/* The static rainbow keeps the dark focus ring: white dashes vanish on its
+   yellow band. */
+.rainbow-tile-static.tile-keyboard-focus:focus-visible { outline-color: #292825; }
+/* A word that still reaches the bar (only emoji, or text already at the
+   smallest size) stays readable on top of it instead of being cut by it. */
+.tile-rainbow-face:has(> .tile-color-bar) > [data-tile-text] { position: relative; z-index: 1; }
+/* From md up a Full tile's height is fixed, so a long word could reach the bar.
+   The last row keeps the bar's height free: the word stays centered until it
+   would reach the bar, then slides up as far as the tile has room. On these
+   tiles WordTile shrinks a word that would not clear the bar, so only emoji or
+   text already at the minimum size can still reach it. Tile height does not
+   change. Mini is left out because its tile can grow and its padding already
+   clears the bar. min-content keeps a word wider than the tile centered, as
+   the flex layout does.
+   !important because a split word sets its padding inline. */
+@media (min-width: 768px) {
+  .tile-rainbow-face.md\:h-\[110px\]:has(> .tile-color-bar):has(> [data-tile-text]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto minmax(calc(var(--tile-bar-bottom) + var(--tile-bar-height) + 2px), 1fr);
+    justify-items: center;
+    padding-block: 0 !important;
+  }
+  .tile-rainbow-face.md\:h-\[110px\]:has(> .tile-color-bar) > [data-tile-text] { grid-row: 2; min-width: min-content; }
 }
 
 /* ── Rainbow curtain reveal: wipes in left to right ── */
@@ -382,15 +639,16 @@ html {
    The list of solved bars (.board-bars, GameBoard) is a size container the
    width of the board, and works out one tile's height from it the same way
    the grid does: (board width − the gaps) ÷ columns, then the tile's own
-   shape — 11:10 on a Full board below md, a flat 110px from md up, square
-   on a Mini. So when four tiles merge into their bar, the bar covers the
+   shape — 5:4 below md (phones, Full and Mini alike), from md up a flat
+   110px on a Full board and square on a Mini. So when four tiles merge into
+   their bar, the bar covers the
    whole row including the gaps between the tiles, and the board below
    doesn't move. min-height rather than height, so an unusually long answer
    line (big emoji answers) can still grow the bar instead of overflowing. */
 .board-bars {
   container-type: inline-size;
   --board-gap: 6px;
-  --solved-row-h: calc((100cqw - (var(--board-cols) - 1) * var(--board-gap)) / var(--board-cols) * 10 / 11);
+  --solved-row-h: calc((100cqw - (var(--board-cols) - 1) * var(--board-gap)) / var(--board-cols) * 4 / 5);
 }
 @media (min-width: 768px) {
   .board-bars { --solved-row-h: 110px; }
@@ -398,13 +656,91 @@ html {
 }
 .board-bars.board-bars-square {
   --board-gap: 8px;
-  --solved-row-h: calc((100cqw - (var(--board-cols) - 1) * var(--board-gap)) / var(--board-cols));
+  --solved-row-h: calc((100cqw - (var(--board-cols) - 1) * var(--board-gap)) / var(--board-cols) * 4 / 5);
+}
+@media (min-width: 768px) {
+  .board-bars.board-bars-square {
+    --solved-row-h: calc((100cqw - (var(--board-cols) - 1) * var(--board-gap)) / var(--board-cols));
+  }
 }
 .solved-bar {
   min-height: var(--solved-row-h, auto);
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+/* ── Refreshed Full Daily: one type scale for every revealed category ──
+   The four category bars, the Rainbow bar and the Spot-the-Rainbow prompt
+   all share these sizes. They scale with the board's width (cqw of the
+   .board-bars container) so the text fills the row-tall card at every
+   width, capped near the tile words' own size on desktop. --bar-fit
+   (useFitBarText) shrinks one bar's text only when a long title or answer
+   line would otherwise make that bar taller than its tile row. */
+html.layout-refresh .solved-bar {
+  padding: 6px 10px;
+}
+/* The Rainbow's bar (and the instruction space reserved for it) is 80% of an
+   ordinary category bar's height: its vertical padding is trimmed first, and
+   useFitBarText shrinks a long name or answer line only if it still doesn't
+   fit. A Rainbow found during play sits in its own slot above the board; one
+   found or revealed after the game sits in its own row below the categories.
+   Either way it is never in the solved-bar list, so the solve animation's
+   one-tile-row rule for ordinary bars is unchanged. */
+.board-bars .solved-bar.solved-bar-rainbow {
+  min-height: calc(var(--solved-row-h) * 0.8);
+}
+
+/* The Rainbow/instruction slot folds to nothing once a game ends without the
+   Rainbow found during play (GameBoard's slotFolded), so the solved
+   categories move up into its space. A grid row going 1fr → 0fr glides the
+   height with nothing measured; a finished game opened later renders folded
+   from the start, so nothing moves. Timing matches SLOT_FOLD_MS. */
+.rainbow-slot-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease;
+}
+.rainbow-slot-fold.is-folded {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rainbow-slot-fold { transition: none; }
+}
+html.layout-refresh .solved-bar.solved-bar-rainbow {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+html.layout-refresh .solved-bar-title {
+  font-size: calc(clamp(15px, 5.6cqw, 30px) * var(--bar-fit, 1));
+  line-height: 1.1;
+}
+html.layout-refresh .solved-bar-answers {
+  font-size: calc(clamp(12px, 4.2cqw, 21px) * var(--bar-fit, 1));
+  line-height: 1.2;
+  margin-top: 0.3em;
+}
+
+/* Mini's Rainbow grid must share the ordinary bars' width, even when
+   enlarged text would otherwise size its implicit column by min-content. */
+.board-bars.board-bars-square.rainbow-slot-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.board-bars.board-bars-square.rainbow-slot-grid > * {
+  min-width: 0;
+}
+
+/* A modest Mini-only increase: at 330px, titles 18.5 → 20.5px and
+   answers 13.9 → 15.8px. The existing fit hook protects long content. */
+html.layout-refresh .board-bars-square .solved-bar-title {
+  font-size: calc(clamp(16px, 6.2cqw, 22px) * var(--bar-fit, 1));
+}
+html.layout-refresh .board-bars-square .solved-bar-answers {
+  font-size: calc(clamp(13px, 4.8cqw, 17px) * var(--bar-fit, 1));
+}
+html.layout-refresh .board-bars-square .solved-bar:not(.solved-bar-rainbow) .solved-bar-answers {
+  font-size: calc(clamp(16px, 5.6cqw, 20px) * var(--bar-fit, 1));
 }
 
 /* ── Solved category bar "arrival" pop — production's animation, slowed ──
@@ -476,4 +812,45 @@ html {
   );
   background-size: 200% 100%;
   animation: rainbow-shimmer 3s ease-in-out infinite;
+}
+
+/* Full Hint only: the Small Hint tile row keeps its existing filled treatment. */
+.picture-hint-chip {
+  --picture-hint-color: hsl(var(--border));
+  --picture-hint-center: color-mix(in srgb, var(--picture-hint-color) 9%, hsl(var(--card)));
+  --picture-hint-frame: linear-gradient(var(--picture-hint-color), var(--picture-hint-color));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Keep the art readable without stretching the frames across the board. */
+  flex: 0 0 clamp(3.5rem, 18vw, 5.25rem);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.125rem 0.25rem;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  background: linear-gradient(var(--picture-hint-center), var(--picture-hint-center)) padding-box,
+    var(--picture-hint-frame) border-box;
+}
+.picture-hint-chip[data-hint-color="yellow"] { --picture-hint-color: #eab308; }
+.picture-hint-chip[data-hint-color="green"] { --picture-hint-color: #16a34a; }
+.picture-hint-chip[data-hint-color="blue"] { --picture-hint-color: #3b82f6; }
+.picture-hint-chip[data-hint-color="red"] { --picture-hint-color: #ef4444; }
+.picture-hint-chip[data-hint-color="bonus"] { --picture-hint-color: #a855f7; }
+
+.picture-hint-content {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  line-height: 1.05;
+  text-align: center;
+}
+.picture-hint-content img {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+@media (forced-colors: active) {
+  .picture-hint-chip { border-color: CanvasText; }
 }

@@ -1,66 +1,79 @@
-/**
- * A fetch that never lets an expired sign-in pass reach the player as an error.
- *
- * The library renews the pass on a timer driven by the device's clock. On a
- * device whose clock is wrong (an hour slow is enough) it believes the pass is
- * still fresh while the server answers "JWT expired", and every request of a
- * signed-in player fails, the puzzle included. So: when a database or storage
- * request is refused with a JWT complaint, renew the pass once (renewal does
- * not depend on the clock) and retry with the new one.
- *
- * Retried only when it is safe:
- *   - database (/rest/), storage (/storage/) and server-function (/functions/)
- *     requests; the sign-in endpoints pass straight through, so a renewal can
- *     never loop;
- *   - requests signed with a user's pass, never the publishable key;
- *   - when the renewed pass belongs to the SAME user as the refused one (never
- *     as someone else, e.g. after another tab switched who is signed in).
- * If renewal is impossible the original answer is returned unchanged.
- */
-
-export interface Renewed {
-  token: string;
-  userId: string | null;
-}
-
-function subjectOf(authorization: string | null): string | null {
-  const part = String(authorization ?? "").replace(/^Bearer\s+/i, "").split(".")[1];
-  if (!part) return null;
+/** Read only a request token's routing identity; the server still validates the JWT. */
+function bearerSubject(headers: Headers): string | null {
   try {
-    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
-    return (JSON.parse(json) as { sub?: string }).sub ?? null;
+    const token = headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+    const payload = token?.split('.')[1];
+    if (!payload) return null;
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof json.sub === 'string' ? json.sub : null;
   } catch {
     return null;
   }
 }
 
-export function renewingFetch(renew: () => Promise<Renewed | null>, base: typeof fetch = (input, init) => fetch(input, init)): typeof fetch {
-  let pending: Promise<Renewed | null> | null = null;
-  // Several requests failing at once share one renewal.
-  const renewOnce = () => {
-    pending ??= Promise.resolve()
-      .then(renew)
-      .finally(() => {
-        pending = null;
-      });
-    return pending;
+/**
+ * A fetch for the signed-in client that never lets an expired sign-in pass
+ * reach the player as an error.
+ *
+ * The library renews the pass on a timer driven by the device's clock. On a
+ * device whose clock is wrong (an hour slow is enough), it believes the pass is
+ * still fresh while the server says "JWT expired", and every request fails.
+ * So: when a database, storage or server-function request is refused with an
+ * expired-pass complaint, renew the pass once (renewal does not depend on the
+ * clock) and retry with the new one. If renewal is impossible, hand back the
+ * original answer; the library has then dropped the dead session and the site
+ * shows "Sign in" again.
+ *
+ * Only /rest/, /storage/ and /functions/ requests are retried: the sign-in
+ * endpoints themselves pass straight through, so a renewal can never loop.
+ * The database and the server-function gateway refuse an expired pass with a
+ * 401; Storage answers 400 (or 403) with the reason only in the body, so for
+ * every one of them the body decides.
+ */
+const REFUSED = new Set([401, 400, 403]);
+const EXPIRED_PASS = /jwt|token (is )?expired|exp\W{0,3}claim|timestamp check failed/i;
+
+export function renewingFetch(
+  renew: () => Promise<string | null>,
+  base: typeof fetch = (input, init) => fetch(input, init),
+  identity: () => string | null = () => null,
+  epoch: () => number = () => 0,
+): typeof fetch {
+  let pending: { epoch: number; identity: string | null; promise: Promise<string | null> } | null = null;
+  // Only requests for the same sign-in may share a renewal.
+  const renewOnce = (forIdentity: string | null) => {
+    if (pending?.identity === forIdentity && pending.epoch === epoch()) return pending.promise;
+    const entry = {
+      epoch: epoch(),
+      identity: forIdentity,
+      promise: renew().finally(() => {
+        if (pending === entry) pending = null;
+      }),
+    };
+    pending = entry;
+    return entry.promise;
   };
 
   return async (input, init) => {
-    const res = await base(input, init);
-    if (res.status !== 401 && res.status !== 400 && res.status !== 403) return res;
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (!/\/(rest|storage|functions)\/v1\//.test(url)) return res;
+    const forIdentity = identity();
+    const started = epoch();
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-    const sub = subjectOf(headers.get("Authorization"));
-    if (!sub) return res; // the publishable key, or no pass at all: nothing to renew
-    // Storage often answers 400 with the real reason in the body, so the body decides.
-    const body = await res.clone().text().catch(() => "");
-    if (!/jwt|token (is )?expired|exp\W{0,3}claim|timestamp check failed/i.test(body)) return res;
+    const requestUid = bearerSubject(headers);
+    const sameIdentity = () => epoch() === started && identity() === forIdentity && (requestUid === null || requestUid === forIdentity);
+    // Fetch can consume a Request body; keep one replayable copy before sending.
+    const replay = input instanceof Request ? input.clone() : input;
+    const res = await base(input, init);
+    if (!REFUSED.has(res.status)) return res;
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!/\/(rest|storage|functions)\/v1\//.test(url)) return res;
+    const body = await res.clone().text().catch(() => '');
+    if (!EXPIRED_PASS.test(body)) return res;
 
-    const renewed = await renewOnce().catch(() => null);
-    if (!renewed?.token || renewed.userId !== sub) return res;
-    headers.set("Authorization", `Bearer ${renewed.token}`);
-    return base(input instanceof Request ? input.clone() : input, { ...init, headers });
+    // Never replay an old account mutation with a different person's renewed token.
+    if (!sameIdentity()) return res;
+    const token = await renewOnce(forIdentity).catch(() => null);
+    if (!token || !sameIdentity()) return res;
+    headers.set('Authorization', `Bearer ${token}`);
+    return base(replay, { ...init, headers });
   };
 }

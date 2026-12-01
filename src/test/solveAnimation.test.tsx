@@ -309,19 +309,24 @@ describe("the final solve", () => {
     }
     const last = miniPuzzle.groups[2];
     await submit(container, last.words);
+    const viewResults = () => screen.queryByRole("button", { name: "View Results" });
     await advance(CHECKING_MS);
-    expect(screen.queryByText(/perfect game/i)).toBeNull();
+    expect(viewResults()).toBeNull();
     // The last row is the whole board, so there is nothing to gather: the bar
     // merges and pops straight away — and the celebration waits for it.
     await advance(10);
     expect(bar(last.category).className).toContain("animate-solved-arrival");
-    expect(screen.queryByText(/perfect game/i)).toBeNull();
+    expect(viewResults()).toBeNull();
     await advance(SOLVE_POP_MS);
     // The celebration is un-gated on a zero-delay timer from that last beat
     // (fake timers run a zero delay set inside a tick one millisecond later).
     await advance(10);
-    expect(screen.getByText(/perfect game/i)).toBeTruthy();
+    expect(viewResults()).toBeTruthy();
     expect(gridWords(container)).toEqual([]);
+    // The results popup follows once the board has stopped moving.
+    expect(screen.queryByText(/^Perfect!$/)).toBeNull();
+    await advance(1000);
+    expect(screen.getByText(/^Perfect!$/)).toBeTruthy();
   });
 });
 
@@ -343,7 +348,10 @@ describe("reduced motion", () => {
 });
 
 describe("the Rainbow bar shares the category bars' footprint", () => {
-  it("uses the same one-row sizing, padding and corner radius as a solved category bar", async () => {
+  // Same box and corner radius as a solved category bar, plus the
+  // solved-bar-rainbow modifier that makes it 80% of an ordinary bar's height
+  // (index.css); it lives in its own slot, never in the solved-bar list.
+  it("uses the same sizing, padding and corner radius as a solved category bar, at 80% height", async () => {
     const { SolvedGroup } = await import("@/components/SolvedGroup");
     const { RainbowRevealBar } = await import("@/components/RainbowRevealBar");
     const { resolveTheme } = await import("@/lib/themes");
@@ -364,7 +372,8 @@ describe("the Rainbow bar shares the category bars' footprint", () => {
     ).container.firstElementChild!;
 
     expect(box(solved)).toContain("solved-bar");
-    expect(box(rainbow).filter((c) => c !== "w-full")).toEqual(box(solved).filter((c) => c !== "w-full"));
+    expect(box(rainbow)).toContain("solved-bar-rainbow");
+    expect(box(rainbow).filter((c) => c !== "w-full" && c !== "solved-bar-rainbow")).toEqual(box(solved).filter((c) => c !== "w-full"));
   });
 });
 
@@ -376,7 +385,7 @@ describe("animated tiles draw in front of solved bars", () => {
     await submit(container, fullPuzzle.groups[0].words);
     await act(async () => {});
 
-    const list = container.querySelector(".board-bars") as HTMLElement;
+    const list = container.querySelector("[data-testid=solved-bars]") as HTMLElement;
     const tile = container.querySelector("div[data-word]") as HTMLElement;
     // The grid's wrapper: the nearest positioned ancestor of the grid that is
     // a sibling of the bar list.

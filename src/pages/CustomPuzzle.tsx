@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useGamePageTheme } from "@/hooks/useGamePageTheme";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { signOutOfRainbow } from "@/lib/platformSignIn";
@@ -21,10 +22,14 @@ import {
   type CustomPlayablePuzzle,
 } from "@/lib/customPuzzles";
 import { useCustomFavorite } from "@/hooks/useCustomFavorite";
+import { CommunityListingControl } from "@/components/CommunityListingControl";
+import type { CreatorCover } from "@/lib/creatorCover";
+import { communityPuzzlesOn } from "@/lib/communityFlag";
 import { loadSettings, saveSettings, GameSettings } from "@/lib/settings";
 import { trackEvent } from "@/lib/analytics";
 import { clearProgress } from "@/lib/gameProgress";
 import { formatOf, progressStorageId } from "@/lib/puzzleFormat";
+import { useProgressOwner } from "@/lib/progressOwner";
 import type { User } from "@supabase/supabase-js";
 
 type ModalName = "help" | "settings" | "feedback" | "stats" | null;
@@ -37,7 +42,10 @@ type ModalName = "help" | "settings" | "feedback" | "stats" | null;
  * and moving between the two URLs never resets anything.
  */
 export default function CustomPuzzle() {
+  useGamePageTheme();
   const { shareId, shortCode } = useParams<{ shareId?: string; shortCode?: string }>();
+  // Whose browser progress this page reads (lib/progressOwner.ts).
+  const owner = useProgressOwner();
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<CustomPlayablePuzzle | null>(null);
@@ -55,6 +63,9 @@ export default function CustomPuzzle() {
   // Bumped by Replay to remount the board into a clean run.
   const [runKey, setRunKey] = useState(0);
   const puzzle = loaded?.puzzle ?? null;
+  // The cover is editable by the creator but only displayed in browsing surfaces.
+  const [coverOverride, setCoverOverride] = useState<CreatorCover | null | undefined>(undefined);
+  const cover = coverOverride !== undefined ? coverOverride : loaded?.cover ?? null;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", settings.darkMode);
@@ -113,7 +124,7 @@ export default function CustomPuzzle() {
     if (!puzzle) return;
     // The same namespaced key useGame writes under — identical to the old
     // literal `custom:<shareId>` for a Full puzzle, and correct for a Mini.
-    clearProgress(progressStorageId(puzzle.id, formatOf(puzzle), "custom"));
+    clearProgress(progressStorageId(puzzle.id, formatOf(puzzle), "custom", owner));
     setSmallHintUsed(false);
     setFullHintUsed(false);
     setHintsViewOnly(false);
@@ -121,7 +132,7 @@ export default function CustomPuzzle() {
     setStatsOpen(false);
     setRunKey((k) => k + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [puzzle]);
+  }, [puzzle, owner]);
 
   return (
     <div className="min-h-screen flex flex-col items-center pt-2 pb-12">
@@ -143,7 +154,7 @@ export default function CustomPuzzle() {
         simplifiedIcons
         wideHeader
       />
-      <div className="w-full max-w-[840px] border-b border-border mb-3" />
+      <div className="w-full max-w-[840px] border-b border-border mb-1 md:mb-3" />
 
       {puzzle && !error ? (
         <CustomPuzzleHeader
@@ -199,10 +210,13 @@ export default function CustomPuzzle() {
         />
       )}
 
+      {communityPuzzlesOn() && puzzle && !error && !loading && (
+        <CommunityListingControl shareId={puzzle.id} userId={user?.id ?? null} title={puzzle.title?.trim() || "Custom Puzzle"} creatorName={puzzle.designerName} cover={cover} onCoverChange={setCoverOverride} />
+      )}
       {puzzle && !error && !loading && <CustomPuzzleCta supportUrl={getSupportUrl()} />}
 
       <StatsModal open={activeModal === "stats"} onClose={() => setActiveModal(null)} />
-      <TutorialModal open={activeModal === "help"} onClose={() => setActiveModal(null)} />
+      <TutorialModal format={formatOf(puzzle)} open={activeModal === "help"} onClose={() => setActiveModal(null)} />
       <SettingsModal
         open={activeModal === "settings"}
         onClose={() => setActiveModal(null)}

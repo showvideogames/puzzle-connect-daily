@@ -1,7 +1,9 @@
+import { miniOneAwayColor } from "@/lib/miniRules";
 import { Puzzle } from "@/lib/types";
 import { GameSettings } from "@/lib/settings";
 import { useGame } from "@/hooks/useGame";
 import { WordTile } from "./WordTile";
+import { PaletteSelectionOutline } from "./PaletteSelectionOutline";
 import { SolvedGroup } from "./SolvedGroup";
 import { RainbowRevealBar } from "./RainbowRevealBar";
 import { dedupeHintMarkers } from "@/lib/hints";
@@ -12,17 +14,22 @@ import { SpotTheRainbowModal } from "./SpotTheRainbowModal";
 import { SillySaturdayModal } from "./SillySaturdayModal";
 import { PuzzleRating } from "./PuzzleRating";
 import { LuckyBot } from "./LuckyBot";
-import { ResultGrid, ResultCellKind, ResultRow } from "./ResultGrid";
+import { ResultCellKind, ResultRow } from "./ResultGrid";
+import { ResultsDialog } from "./ResultsDialog";
+import { CustomPuzzleRating } from "./results/CustomPuzzleRating";
+import { communityPuzzlesOn } from "@/lib/communityFlag";
+import { SpotRainbowPrompt } from "./SpotRainbowPrompt";
 import { PuzzleModeBadge } from "./PuzzleModeBadge";
-import { X, Share2, Check, TrendingUp, Eraser, Flame, MousePointer2, History, ChevronDown, RotateCcw } from "lucide-react";
-import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import { X, TrendingUp, Eraser, MousePointer2, History, ChevronDown, RotateCcw } from "lucide-react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { useImagePreload } from "@/hooks/useImagePreload";
 import type { User } from "@supabase/supabase-js";
 import confetti from "canvas-confetti";
 import { playRainbowSound } from "@/lib/sounds";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchSavedPromptAnswer, getDeviceId, getDeviceToken, recordBonusRainbowAttempt } from "@/lib/gameStats";
+import { fetchSavedPromptAnswer, recordBonusRainbowAttempt } from "@/lib/gameStats";
 import {
+  loadProgress,
   loadPromptAnswer,
   markPromptAnswerSaved,
   savePromptAnswer,
@@ -36,7 +43,9 @@ import { loadPlayedDifficulties } from "@/lib/puzzleVersion";
 import { buildCustomShareText, buildOfficialShareText } from "@/lib/shareText";
 import { customPuzzlePath } from "@/lib/customPuzzles";
 import { resolveCategoryVisual, splitCategoryVisual } from "@/lib/categoryVisual";
-import { rainbowHerringFor, type CategoryColor } from "@/lib/puzzleFormat";
+import { formatOf, progressStorageId, rainbowHerringFor, DIFFICULTY_COLOR_NAME, type CategoryColor } from "@/lib/puzzleFormat";
+import { lookupFinishedGame, type RestoredGame } from "@/lib/finishedGame";
+import { ownerKey, useProgressOwner, type ProgressOwner } from "@/lib/progressOwner";
 import { categorySwatches } from "@/lib/categoryPalette";
 import { formatActiveTime } from "@/lib/activeTimer";
 import {
@@ -55,18 +64,7 @@ const DIFFICULTY_SQUARE: Record<number, string> = {
   4: "🟥",
 };
 
-// Matches the colors used by MistakeDots — yellow, green, blue, red
-const DIFFICULTY_COLOR: Record<number, string> = {
-  1: "bg-yellow-400",
-  2: "bg-green-500",
-  3: "bg-blue-500",
-  4: "bg-red-500",
-};
-
-// Maps a word's group difficulty to the ResultGrid cell color it should
-// render — same yellow/green/blue/red assignment as DIFFICULTY_SQUARE/
-// DIFFICULTY_COLOR above, just as ResultCellKind values instead of
-// emoji/Tailwind classes.
+// Maps a word's group difficulty to its historical result-grid color.
 const DIFFICULTY_RESULT_KIND: Record<number, ResultCellKind> = {
   1: "yellow",
   2: "green",
@@ -107,6 +105,23 @@ interface GridFlip {
   gridBottom?: number; // the grid's old bottom edge, so its height glides too
 }
 
+// Arrange Tiles: one drag in progress. Positions are viewport pixels; slot
+// boxes are relative to the tiles' offset parent, indexed by grid position.
+interface TileDrag {
+  word: string;
+  x: number; // latest pointer position
+  y: number;
+  grabX: number; // where on the tile it was picked up
+  grabY: number;
+  startOrder: string[]; // the order to restore if the drag is cancelled
+  slots: ({ left: number; top: number; right: number; bottom: number } | null)[];
+}
+
+// How long the other tiles take to slide aside, and the dragged tile to
+// settle into its slot once released.
+const DRAG_SLIDE_MS = 180;
+const DRAG_SETTLE_MS = 200;
+
 function prefersReducedMotion(): boolean {
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -127,60 +142,23 @@ async function deliverPromptAnswer(storageId: string, save: PromptAnswerSave) {
   if (result !== "failed") markPromptAnswerSaved(storageId);
 }
 
+// The results popup's one-word message: won or lost, and how many mistakes.
+// Same on every format and mode. Docs: docs/RESULTS-COPY.md.
 function getResultHeadline(isWon: boolean, mistakes: number): string {
-  if (isWon && mistakes === 0) return "Perfect game! 🎯";
-  if (isWon && mistakes === 1) return "Amazing! 🎉";
-  if (isWon && mistakes === 2) return "Great job! 👏";
-  if (isWon && mistakes === 3) return "Clutch!!! 🙌";
-  return "Valiant effort 💪";
+  if (isWon && mistakes === 0) return "Perfect!";
+  if (isWon && mistakes === 1) return "Excellent!";
+  if (isWon && mistakes === 2) return "Nice!";
+  if (isWon && mistakes === 3) return "Clutch!";
+  return "Onward!";
 }
 
-// Same typography/spacing/separator treatment as SolvedGroup's answer line
-// — the completed Rainbow category should read as the same component
-// family as the four main categories, differing only in background.
-function getResultSubtitle(isWon: boolean, mistakes: number): string {
-  if (isWon && mistakes === 0) return "No mistakes — impressive. Come back tomorrow!";
-  if (isWon && mistakes === 1) return "Well done. Come back tomorrow!";
-  if (isWon && mistakes === 2) return "Easy does it. Come back tomorrow!";
-  if (isWon && mistakes === 3) return "Way to dig deep and not give up. Come back tomorrow!";
-  return "Almost had it. Come back tomorrow!";
-}
-
-function StreakCelebration({ streak }: { streak: number }) {
-  const [displayNum, setDisplayNum] = useState(Math.max(1, streak - 1));
-  const [phase, setPhase] = useState<"counting" | "big" | "done">("counting");
-
-  useEffect(() => {
-    if (displayNum < streak) {
-      const t = setTimeout(() => setDisplayNum(n => n + 1), 120);
-      return () => clearTimeout(t);
-    } else {
-      setPhase("big");
-      const t = setTimeout(() => setPhase("done"), 600);
-      return () => clearTimeout(t);
-    }
-  }, [displayNum, streak]);
-
-  return (
-    <div className="flex justify-center mt-4 animate-fade-up">
-      <div
-        className={`flex items-center gap-2 bg-card border border-border rounded-full px-5 py-2.5 shadow-lg
-          transition-all duration-300 ${phase === "big" ? "scale-125" : "scale-100"}`}
-      >
-        <Flame className="w-7 h-7 text-orange-500" />
-        <span
-          className="font-bold tabular-nums transition-all duration-150"
-          style={{ fontSize: phase === "big" ? "1.6rem" : "1.3rem" }}
-        >
-          {displayNum}
-        </span>
-        <span className="text-sm font-semibold text-muted-foreground">
-          day streak!
-        </span>
-      </div>
-    </div>
-  );
-}
+// A lost game's last category bar plays its 0.3s entrance (group-appear)
+// before the board counts as settled; a little longer so it has fully landed.
+const LOSS_SETTLE_MS = 350;
+// The emptied Rainbow/instruction space folds away over this long once the
+// game ends without the Rainbow found (index.css .rainbow-slot-fold); the
+// results popup opens after it, so the board has stopped moving first.
+const SLOT_FOLD_MS = 320;
 
 type PaletteMode = "select" | CategoryColor | "eraser";
 
@@ -251,7 +229,10 @@ interface GameBoardProps {
   onReplay?: () => void;
 }
 
-export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 0, isArchive = false, variant = "default", wideBoard = false, smallHintUsed = false, fullHintUsed = false, onHintClick, onComplete, onHintsViewOnlyChange, showModeBadge = true, entryContext = "daily_home", betaMode = false, customMode = false, statsOpen: statsOpenProp, onStatsOpenChange, onReplay }: GameBoardProps) {
+function GameBoardView({ puzzle, settings, user = null, clearColorsTrigger = 0, isArchive = false, variant = "default", wideBoard = false, smallHintUsed = false, fullHintUsed = false, onHintClick, onComplete, onHintsViewOnlyChange, showModeBadge = true, entryContext = "daily_home", betaMode = false, customMode = false, statsOpen: statsOpenProp, onStatsOpenChange, onReplay, owner, restored }: GameBoardProps & {
+  owner: ProgressOwner | null;
+  restored: RestoredGame | null;
+}) {
   const isDailyHomepage = variant === "dailyHomepage";
   // Drives the board's own desktop width/tile-gap classes below — true for
   // the daily homepage itself, or any other context that explicitly opted
@@ -300,10 +281,6 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     releaseRevealHold,
     setWordOrder,
     fireWinCelebration,
-    oneAway,
-    setOneAway,
-    almostRainbow,
-    setAlmostRainbow,
     rainbowWords,
     showRainbowPopup,
     matchedWords,
@@ -318,11 +295,9 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     handleDragStart,
     handleDragOver,
     handleDrop,
-    handleTouchDragMove,
-    handleTouchDragEnd,
     alreadyGuessed,
     isOfficialAttemptRef,
-    lockedByOfficialResult,
+    officialAttempt,
     sessionIdRef,
     activeSecondsRef,
     activeSeconds,
@@ -337,6 +312,8 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     // The timer starts when the board is genuinely on screen, not while the
     // preload spinner is up — a slow image load is not solving time.
     boardReady: imagesReady,
+    owner,
+    restored,
   });
 
   // ── One post-game Rainbow answer per Full game ──
@@ -348,9 +325,6 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
   // 20260928000000), so a stale page cannot add one. Mini keeps its own,
   // original prompt behaviour for now.
   const oneAnswerPrompt = format.id === "full";
-  // The locked "already finished" board (see lockedByOfficialResult) is the
-  // regular game's; a Mini keeps its live behaviour for now.
-  const lockedFullResult = lockedByOfficialResult && oneAnswerPrompt;
   const promptAnsweredRef = useRef(false);
   // A wrong answer restored from storage shows its Rainbow straight away,
   // without replaying the reveal animation it already had.
@@ -363,8 +337,27 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     if (promptRestoredForRef.current === storageId) return;
     promptRestoredForRef.current = storageId;
     promptAnsweredRef.current = false;
-    if (!oneAnswerPrompt) return;
+    // A game restored from the server: its own record says whether the
+    // post-game question was answered (a right answer is already on the
+    // board as a found Rainbow). Answered wrong shows the revealed Rainbow,
+    // exactly as reopening it on the device it was answered on does.
+    const restoredAnsweredWrong = !!restored && restored.bonusRainbowAttempted && !state.gotRainbow;
+    if (!oneAnswerPrompt) {
+      if (restoredAnsweredWrong && bonusRainbowCorrect === null) {
+        restoredWrongAnswerRef.current = true;
+        setBonusRainbowCorrect(false);
+      }
+      return;
+    }
     const answer = loadPromptAnswer(storageId);
+    if (!answer && restored) {
+      if (restored.bonusRainbowAttempted) promptAnsweredRef.current = true;
+      if (restoredAnsweredWrong) {
+        restoredWrongAnswerRef.current = true;
+        setBonusRainbowCorrect(false);
+      }
+      return;
+    }
     if (!answer) {
       // A game finished before this visit, with no answer remembered here,
       // may have been answered by an older version of the app, which kept no
@@ -399,7 +392,7 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
       restoredWrongAnswerRef.current = true;
       setBonusRainbowCorrect(false);
     }
-  }, [storageId, oneAnswerPrompt, state.isComplete, state.gotRainbow, rainbowHerring, markRainbowFound, bonusRainbowCorrect, betaMode, customMode, puzzle.id]);
+  }, [storageId, oneAnswerPrompt, state.isComplete, state.gotRainbow, rainbowHerring, markRainbowFound, bonusRainbowCorrect, betaMode, customMode, puzzle.id, restored]);
 
   // An answer whose save never got through on an earlier visit (the page
   // closed during the reveal or while the request was in flight) is sent
@@ -414,11 +407,8 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
   // Mini's tile grid, solved bars and Rainbow reveal bar are capped to a
   // compact, near-square-tile width regardless of useWideBoard — a Mini is
   // a quick 3x3, not a scaled-down Full, so it never grows into the same
-  // desktop board width a Full/wideBoard context gets. Nothing else reads
-  // this: the surrounding page container, the instruction line and the
-  // Shuffle/Deselect/Submit controls keep whatever width useWideBoard
-  // already gave them, so those controls stay their current comfortable
-  // width instead of shrinking down with the board.
+  // desktop board width a Full/wideBoard context gets. The compact
+  // controls are sized independently of this grid.
   const isMiniBoard = format.id === "mini";
 
   const [historyExpanded, setHistoryExpanded] = useState(true);
@@ -436,17 +426,13 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     [puzzle.theme, format.categoryCount]
   );
 
-  // Renders solved groups and the rainbow reveal in actual solve order,
-  // instead of always pinning the rainbow to the top of the list.
-  const boardSlots = useMemo(() => {
-    const slots: ({ kind: "group"; groupIdx: number } | { kind: "rainbow" })[] =
-      state.solvedGroups.map((groupIdx) => ({ kind: "group" as const, groupIdx }));
-    if (state.gotRainbow && rainbowHerring) {
-      const insertAt = Math.min(state.rainbowSolveIndex ?? 0, slots.length);
-      slots.splice(insertAt, 0, { kind: "rainbow" as const });
-    }
-    return slots;
-  }, [state.solvedGroups, state.gotRainbow, state.rainbowSolveIndex, rainbowHerring]);
+  // The solved category bars, in solve order. The Rainbow is never one of
+  // them: it has its own reserved slot above the board (rainbowSlot), so
+  // finding it never adds a row here.
+  const boardSlots = useMemo(
+    () => state.solvedGroups.map((groupIdx) => ({ kind: "group" as const, groupIdx })),
+    [state.solvedGroups],
+  );
 
   // Shared "checking guess" suspense: which tiles are animating, and their
   // stagger order (by grid position, so the bounce reads as a left-to-right
@@ -673,13 +659,225 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     }
   }, [remainingWords]);
 
+  // ── Arrange Tiles drag ──
+  // The dragged tile itself lifts and follows the pointer (an inline
+  // translate on its wrapper, measured from its CURRENT grid slot), so the
+  // slot it belongs in is simply left empty — that empty slot is the gap.
+  // Where the tile goes is decided exactly as before: hovering another
+  // tile's slot hands that tile to useGame's handleDragOver, which moves the
+  // dragged word to that index and shifts the words between. Everything
+  // that moves because of that glides (FLIP) rather than jumping.
+  // Release settles the tile into its slot; a cancel puts the board back in
+  // the order it had when the drag began, then settles the same way.
+  const dragRef = useRef<TileDrag | null>(null);
+  const dragSlideBeforeRef = useRef<Record<string, DOMRect> | null>(null);
+  const settleRef = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const slideTokensRef = useRef(new WeakMap<HTMLElement, number>());
+  const [liftedWord, setLiftedWord] = useState<string | null>(null);
+  // Latest values for the drag callbacks, which stay stable so the tiles
+  // don't re-render on every move.
+  const remainingWordsRef = useRef(remainingWords);
+  remainingWordsRef.current = remainingWords;
+  const dragActionsRef = useRef({ handleDragStart, handleDragOver, handleDrop, setWordOrder });
+  dragActionsRef.current = { handleDragStart, handleDragOver, handleDrop, setWordOrder };
+
+  // A tile's wrapper element. Falls back to the DOM because wordTileRefs is
+  // emptied by the per-puzzle reset effect just after mount and only refills
+  // on the next render — so a drag straight after the board appears would
+  // otherwise find no tile.
+  const tileEl = useCallback((word: string): HTMLElement | null => {
+    return wordTileRefs.current[word]
+      ?? gridWrapperRef.current?.querySelector<HTMLElement>(`[data-word="${CSS.escape(word)}"]`)
+      ?? null;
+  }, []);
+
+  // Keeps the lifted tile under the pointer, relative to wherever its slot
+  // is right now.
+  const placeLiftedTile = useCallback(() => {
+    const drag = dragRef.current;
+    const el = drag && tileEl(drag.word);
+    const parent = el?.offsetParent as HTMLElement | null | undefined;
+    if (!drag || !el || !parent) return;
+    const p = parent.getBoundingClientRect();
+    const slotLeft = p.left + parent.clientLeft + el.offsetLeft;
+    const slotTop = p.top + parent.clientTop + el.offsetTop;
+    el.style.transform = `translate(${drag.x - drag.grabX - slotLeft}px, ${drag.y - drag.grabY - slotTop}px)`;
+  }, [tileEl]);
+
+  // Where every tile but the dragged one is on screen right now (mid-glide
+  // included), for the slide after the order changes.
+  const measureOtherTiles = useCallback((dragged: string) => {
+    const rects: Record<string, DOMRect> = {};
+    if (prefersReducedMotion()) return rects;
+    remainingWordsRef.current.forEach((w) => {
+      const el = tileEl(w);
+      if (w !== dragged && el) rects[w] = el.getBoundingClientRect();
+    });
+    return rects;
+  }, [tileEl]);
+
+  // Ends a settle early (a new drag started) or on schedule.
+  const finishSettle = useCallback(() => {
+    const settle = settleRef.current;
+    if (!settle) return;
+    settleRef.current = null;
+    clearTimeout(settle.timer);
+    settle.el.style.transition = "";
+    settle.el.style.transform = "";
+    settle.el.style.zIndex = "";
+  }, []);
+
+  const settleLiftedTile = useCallback((word: string) => {
+    const el = tileEl(word);
+    setLiftedWord(null);
+    if (!el) return;
+    if (prefersReducedMotion()) {
+      el.style.transition = "";
+      el.style.transform = "";
+      el.style.zIndex = "";
+      return;
+    }
+    el.style.transition = `transform ${DRAG_SETTLE_MS}ms ${SOLVE_EASE}`;
+    el.style.transform = "";
+    settleRef.current = { el, timer: setTimeout(finishSettle, DRAG_SETTLE_MS + 40) };
+  }, [finishSettle, tileEl]);
+
+  const handleTileDragStart = useCallback((word: string, x: number, y: number) => {
+    finishSettle();
+    const el = tileEl(word);
+    if (!el) return;
+    const order = [...remainingWordsRef.current];
+    // Every slot's box, by grid index, relative to the tiles' offset parent.
+    // Layout boxes (offset*), not on-screen ones, so a tile still gliding
+    // can't make its slot read as somewhere else.
+    const slots = order.map((w) => {
+      const t = tileEl(w);
+      return t ? { left: t.offsetLeft, top: t.offsetTop, right: t.offsetLeft + t.offsetWidth, bottom: t.offsetTop + t.offsetHeight } : null;
+    });
+    const rect = el.getBoundingClientRect();
+    dragRef.current = { word, x, y, grabX: x - rect.left, grabY: y - rect.top, startOrder: order, slots };
+    el.style.transition = "none";
+    el.style.zIndex = "30";
+    placeLiftedTile();
+    flushSync(() => {
+      dragActionsRef.current.handleDragStart(word);
+      setLiftedWord(word);
+    });
+  }, [finishSettle, placeLiftedTile, tileEl]);
+
+  const handleTileDragMove = useCallback((x: number, y: number) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    drag.x = x;
+    drag.y = y;
+    const el = tileEl(drag.word);
+    const parent = el?.offsetParent as HTMLElement | null | undefined;
+    if (parent) {
+      const p = parent.getBoundingClientRect();
+      const px = x - p.left - parent.clientLeft;
+      const py = y - p.top - parent.clientTop;
+      const index = drag.slots.findIndex((s) => s && px >= s.left && px < s.right && py >= s.top && py < s.bottom);
+      const target = index >= 0 ? remainingWordsRef.current[index] : undefined;
+      if (target && target !== drag.word) {
+        dragSlideBeforeRef.current = measureOtherTiles(drag.word);
+        // Committed synchronously so the next move already sees the new order.
+        flushSync(() => dragActionsRef.current.handleDragOver(target));
+      }
+    }
+    placeLiftedTile();
+  }, [measureOtherTiles, placeLiftedTile, tileEl]);
+
+  const handleTileDragEnd = useCallback(() => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    dragActionsRef.current.handleDrop();
+    settleLiftedTile(drag.word);
+  }, [settleLiftedTile]);
+
+  const handleTileDragCancel = useCallback(() => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const current = remainingWordsRef.current;
+    if (current.length !== drag.startOrder.length || current.some((w, i) => w !== drag.startOrder[i])) {
+      dragSlideBeforeRef.current = measureOtherTiles(drag.word);
+      flushSync(() => dragActionsRef.current.setWordOrder(drag.startOrder));
+    }
+    dragRef.current = null;
+    dragActionsRef.current.handleDrop();
+    settleLiftedTile(drag.word);
+  }, [measureOtherTiles, settleLiftedTile]);
+
+  // The slide for a drag's reorder: every other tile glides from where it
+  // was on screen to its new slot, and the lifted tile is re-anchored to its
+  // own new slot so it stays under the pointer.
+  useLayoutEffect(() => {
+    const before = dragSlideBeforeRef.current;
+    if (!before) return;
+    dragSlideBeforeRef.current = null;
+    const moved = Object.keys(before)
+      .map((w) => ({ w, el: tileEl(w) }))
+      .filter((m): m is { w: string; el: HTMLElement } => !!m.el);
+    // Drop any glide still in flight first, so the reading below is the new
+    // slot itself rather than part-way along the old glide.
+    moved.forEach(({ el }) => {
+      if (!el.style.transform) return;
+      el.style.transition = "none";
+      el.style.transform = "";
+    });
+    const transition = `transform ${DRAG_SLIDE_MS}ms ${SOLVE_EASE}`;
+    const playing: HTMLElement[] = [];
+    moved.forEach(({ w, el }) => {
+      const after = el.getBoundingClientRect();
+      const dx = before[w].left - after.left;
+      const dy = before[w].top - after.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      playing.push(el);
+    });
+    placeLiftedTile();
+    if (playing.length === 0) return;
+    void gridWrapperRef.current?.offsetWidth;
+    playing.forEach((el) => {
+      const token = (slideTokensRef.current.get(el) ?? 0) + 1;
+      slideTokensRef.current.set(el, token);
+      el.style.transition = transition;
+      el.style.transform = "";
+      setTimeout(() => {
+        if (slideTokensRef.current.get(el) === token) el.style.transition = "";
+      }, DRAG_SLIDE_MS + 40);
+    });
+  }, [remainingWords, placeLiftedTile, tileEl]);
+
+  // If the board locks mid-drag (a guess submitted with another finger),
+  // let go of the tile where it is so it can't fight the solve animation.
+  const tilesLocked = state.isComplete || matchedWords.length > 0 || reveal !== null || isChecking;
+  useEffect(() => {
+    if (!tilesLocked || !dragRef.current) return;
+    const { word } = dragRef.current;
+    dragRef.current = null;
+    handleDrop();
+    const el = tileEl(word);
+    if (el) {
+      el.style.transition = "";
+      el.style.transform = "";
+      el.style.zIndex = "";
+    }
+    setLiftedWord(null);
+  }, [tilesLocked, handleDrop, tileEl]);
+
   useEffect(() => clearRevealTimers, [clearRevealTimers]);
   useEffect(() => clearVictoryTimers, [clearVictoryTimers]);
 
   // If this GameBoard instance is reused for a different puzzle (e.g. archive
   // browsing without a remount), drop any in-flight reveal rather than risk
-  // it referencing stale words/groups from the previous puzzle.
+  // it referencing stale words/groups from the previous puzzle. Not on the
+  // first mount: there is nothing to drop, and un-revealing a restored
+  // finished game for a moment would briefly unfold its board.
+  const resetPuzzleIdRef = useRef(puzzle.id);
   useEffect(() => {
+    if (resetPuzzleIdRef.current === puzzle.id) return;
+    resetPuzzleIdRef.current = puzzle.id;
     clearRevealTimers();
     clearVictoryTimers();
     setReveal(null);
@@ -747,47 +945,40 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
   const [bonusRainbowWords, setBonusRainbowWords] = useState<string[]>([]);
   const [hintVisible, setHintVisible] = useState(true);
 
-  const [streakBefore, setStreakBefore] = useState<number | null>(null);
-  const [showStreak, setShowStreak] = useState(false);
   const prevIsComplete = useRef(false);
   const prevGotRainbow = useRef(state.gotRainbow);
 
-  useEffect(() => {
-    // Beta mode never calls record_streak (see useGame's commitOfficialResult),
-    // so a beta win can never actually be "day N" of the real streak — showing
-    // this banner here would read the player's genuine current_streak and
-    // display it as if THIS win had just extended it, directly contradicting
-    // the "won't affect your official stats or streak" banner on the page.
-    if (isArchive || betaMode || customMode) return;
-    const fetchStreakBefore = async () => {
-      try {
-        // user_streaks is RPC-only now; the function resolves account vs
-        // proven-device ownership server-side.
-        // Scoped to THIS format: the celebration says "day N streak" about
-        // the game that was just won, so a Mini win must never display the
-        // player's Full streak (or extend the wrong one in the copy).
-        const { data } = await supabase.rpc("get_own_streak", {
-          _device_id: getDeviceId(),
-          _device_token: getDeviceToken(),
-          _format: format.statsNamespace,
-        });
-        const row = Array.isArray(data) ? data[0] : data;
-        if (row?.current_streak != null) setStreakBefore(row.current_streak);
-      } catch {}
-    };
-    void fetchStreakBefore();
-  }, [isArchive, betaMode, customMode, format.statsNamespace]);
-
-  // Streak celebration is part of the victory moment, so it waits for the same
-  // reveal gate. Gating on `lastRevealedGroup !== null` keeps it to LIVE wins:
-  // a solve happened this session. A restored/hydrated completed game never set
-  // lastRevealedGroup, so it won't re-show the streak — and this stays correct
-  // even if the completed state hydrates asynchronously.
-  useEffect(() => {
-    if (victoryRevealReady && state.isWon && lastRevealedGroup !== null && !isArchive && !betaMode && !customMode) {
-      setShowStreak(true);
-    }
-  }, [victoryRevealReady, state.isWon, lastRevealedGroup, isArchive, betaMode, customMode]);
+  // ── The results popup and the flame streak pill ──
+  // The game ended in THIS visit: a solve or the loss cascade revealed a bar
+  // here. A game restored already finished never sets lastRevealedGroup, so
+  // it never opens the popup by itself or replays the streak — nor does a
+  // game read back from the server.
+  const finishedThisVisit = state.isComplete && lastRevealedGroup !== null && !restored;
+  // The flame pill belongs to the Daily streak. Archive never updates it, and
+  // Beta and custom play never touch official stats at all, so none of them
+  // shows it — reading the player's real streak there would present it as
+  // something this game changed.
+  const isDailyStreakGame = !isArchive && !betaMode && !customMode;
+  // A streak day newly earned: this visit's win, saved as THE official result
+  // (the server's answer, so a replay never qualifies), on a Daily. Only then
+  // does the flame count up — once; reopening shows it still.
+  const streakNewlyEarned = finishedThisVisit && state.isWon && isDailyStreakGame && officialAttempt === true;
+  const streakAnimatedRef = useRef(false);
+  const handleStreakAnimated = useCallback(() => {
+    streakAnimatedRef.current = true;
+  }, []);
+  const [resultsOpen, setResultsOpen] = useState(false);
+  // A finished game read back from the server with its outcome only (see
+  // lib/finishedGame.ts): what the record says, and nothing more.
+  const restoredSummary = restored?.detail === "summary";
+  const restoredFacts = restoredSummary
+    ? [
+        rainbowHerring ? (state.gotRainbow ? "Rainbow found" : "Rainbow not found") : null,
+        restored.hintsUsed ? "Hints used" : "No hints used",
+      ].filter((f): f is string => f !== null)
+    : [];
+  const resultsAutoOpenedRef = useRef(false);
+  const viewResultsRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (state.isComplete && !prevIsComplete.current) {
@@ -811,52 +1002,6 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     prevGotRainbow.current = state.gotRainbow;
   }, [state.gotRainbow]);
 
-  // Finding the Rainbow mid-game adds its bar to the solved-bar list — a
-  // whole tile row plus a gap — which used to drop the board below by that
-  // much in a single frame before the curtain drew the bar in. Instead, the
-  // list grows into its new height over the settle beat, so the board and
-  // the controls glide down while the curtain plays. The list's size is
-  // remembered after every render so the "before" height is always at hand;
-  // the trigger is the same false→true flip that starts the curtain above.
-  const barsListRef = useRef<HTMLDivElement | null>(null);
-  const barsListSizeRef = useRef<{ height: number; margin: number } | null>(null);
-  const rainbowGlideSeenRef = useRef(state.gotRainbow);
-  useLayoutEffect(() => {
-    const list = barsListRef.current;
-    if (!list) return;
-    // Mid-glide (the game re-renders every second for its timer): leave the
-    // glide alone; its natural height is already the remembered one.
-    if (list.style.height) {
-      rainbowGlideSeenRef.current = state.gotRainbow;
-      return;
-    }
-    const size = { height: list.getBoundingClientRect().height, margin: parseFloat(getComputedStyle(list).marginBottom) || 0 };
-    const prev = barsListSizeRef.current;
-    barsListSizeRef.current = size;
-    const found = state.gotRainbow && !rainbowGlideSeenRef.current;
-    rainbowGlideSeenRef.current = state.gotRainbow;
-    if (!found || !prev || prefersReducedMotion()) return;
-    // Start from exactly the old height AND old bottom gap (the list may
-    // gain its gap to the grid in this same render), so everything below is
-    // where it was, then glide both to their new values.
-    if (size.height + size.margin - (prev.height + prev.margin) < 0.5) return;
-    const transition = `height ${SOLVE_SETTLE_MS}ms ${SOLVE_EASE}, margin-bottom ${SOLVE_SETTLE_MS}ms ${SOLVE_EASE}`;
-    list.style.overflow = "hidden";
-    list.style.transition = "none";
-    list.style.height = `${prev.height}px`;
-    list.style.marginBottom = `${prev.margin}px`;
-    void list.offsetHeight;
-    list.style.transition = transition;
-    list.style.height = `${size.height}px`;
-    list.style.marginBottom = `${size.margin}px`;
-    window.setTimeout(() => {
-      if (list.style.transition !== transition) return;
-      list.style.transition = "";
-      list.style.height = "";
-      list.style.marginBottom = "";
-      list.style.overflow = "";
-    }, SOLVE_SETTLE_MS + 60);
-  });
 
   useEffect(() => {
     if (bonusRainbowCorrect === true) {
@@ -995,15 +1140,17 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     }, 400);
   }, [rainbowHerring, markRainbowFound, isOfficialAttemptRef, sessionIdRef, activeSecondsRef, nextGuessNumber, state.solvedGroups.length, betaMode, storageId, oneAnswerPrompt]);
 
-  const hintItems = useCallback((): { color?: string; squareEmoji?: string; emoji: string }[] => {
+  const hintItems = useCallback((): { color: CategoryColor | "bonus"; label: string; emoji: string }[] => {
     const sorted = [...puzzle.groups].sort((a, b) => a.difficulty - b.difficulty);
-    const items: { color?: string; squareEmoji?: string; emoji: string }[] = sorted.map(g => ({
-      color: DIFFICULTY_COLOR[g.difficulty],
+    const items: { color: CategoryColor | "bonus"; label: string; emoji: string }[] = sorted.map(g => ({
+      color: DIFFICULTY_COLOR_NAME[g.difficulty],
+      label: `Picture hint for the ${DIFFICULTY_COLOR_NAME[g.difficulty]} category`,
       emoji: resolveCategoryVisual(g.categoryEmoji, g.category),
     }));
     if (rainbowHerring && (puzzle.rainbowCategoryName || puzzle.rainbowCategoryEmoji)) {
       items.push({
-        squareEmoji: theme.emoji,
+        color: "bonus",
+        label: `Picture hint for the ${theme.label} category`,
         emoji: resolveCategoryVisual(puzzle.rainbowCategoryEmoji, puzzle.rainbowCategoryName ?? ""),
       });
     }
@@ -1207,22 +1354,67 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
     }
   }, [colorPaletteMode, paletteMode, toggleWord, setTileColor, tileColors]);
 
-  const streakToShow = streakBefore != null ? streakBefore + 1 : 1;
+  // A lost game has settled once the loss cascade has put every remaining
+  // category on the board and the last bar has landed. A game restored
+  // already lost starts settled.
+  const lossBoardEmpty = state.isComplete && !state.isWon && remainingWords.length === 0 && reveal === null;
+  const [lossSettled, setLossSettled] = useState(lossBoardEmpty);
+  useEffect(() => {
+    if (!lossBoardEmpty) {
+      setLossSettled(false);
+      return;
+    }
+    const t = setTimeout(() => setLossSettled(true), prefersReducedMotion() ? 0 : LOSS_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [lossBoardEmpty]);
 
-  // Gate for the end-of-game results/share section. A WON game waits for the
-  // victory reveal (final arrival pop finished); a LOST game shows immediately
-  // as before, since it has no victory animation to wait on.
-  const showEndState = state.isComplete && (!state.isWon || victoryRevealReady);
+  // Gate for everything that belongs to the finished board: the results
+  // popup, View Results and the post-game Rainbow. A WON game waits for the
+  // victory reveal (final arrival pop finished), a LOST one for its loss
+  // cascade, so nothing moves the board while it is still animating. A game
+  // read back from the server has nothing to wait for.
+  const showEndState =
+    state.isComplete && (!!restored || (state.isWon ? victoryRevealReady : lossSettled));
+
+  // Whether the Rainbow was found DURING the main game (it keeps its place
+  // at the top) rather than afterwards, through Spot the Rainbow (it goes
+  // below the categories). A find during play is always followed by the
+  // guess that ended the game; a post-game find is the last thing recorded.
+  const rainbowFoundInPlay = useMemo(() => {
+    if (!state.gotRainbow) return false;
+    if (!state.isComplete) return true;
+    const at = state.guessHistory.findIndex((a) => a.isRainbow);
+    // No record of when (an old save, or a game restored with its outcome
+    // only): keep it where it always was, unless the record says it was
+    // found after the game.
+    if (at === -1) return restored?.rainbowSource !== "post_game";
+    return state.guessHistory.slice(at + 1).some((a) => !a.isHintMarker && !a.isRainbow);
+  }, [state.gotRainbow, state.isComplete, state.guessHistory, restored]);
+
+  // Once a game has ended without the Rainbow found, the space reserved for
+  // it at the top (and the instruction it held) folds away and the solved
+  // categories move up into it. Waits for showEndState, so the final solve
+  // or loss cascade has finished first.
+  const slotFolded = showEndState && !rainbowFoundInPlay;
+  // Once folded, the slot leaves the page altogether (after its glide, or
+  // straight away for a finished game opened later), so nothing hidden in it
+  // lingers.
+  const [slotGone, setSlotGone] = useState(slotFolded);
+  useEffect(() => {
+    if (!slotFolded) {
+      setSlotGone(false);
+      return;
+    }
+    const t = setTimeout(() => setSlotGone(true), prefersReducedMotion() ? 0 : SLOT_FOLD_MS);
+    return () => clearTimeout(t);
+  }, [slotFolded]);
 
   // Whether the solved-bar list has anything in the page flow — a bar still
   // merging floats over its tile row and takes no space yet. Only then does
   // the list need the gap that separates it from the grid, so the board
   // doesn't shift the moment a merge starts.
   const barsInFlow =
-    boardSlots.some(
-      (s) => s.kind === "rainbow" || !(reveal && reveal.groupIdx === s.groupIdx && reveal.phase !== "settling"),
-    ) ||
-    (showEndState && !state.gotRainbow && !!rainbowHerring);
+    boardSlots.some((s) => !(reveal && reveal.groupIdx === s.groupIdx && reveal.phase !== "settling"));
 
   // The solved-rainbow reveal card (both the direct-guess and Spot the
   // Rainbow paths below) isn't itself gated by the Rainbow Animation
@@ -1233,6 +1425,333 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
   const rainbowCardBg = rainbowCardStatic ? "var(--rainbow-static-gradient)" : theme.gradient;
   const rainbowCardTextClass = rainbowCardStatic ? "text-[#292825]" : "text-white";
   const rainbowCardTextShadow = rainbowCardStatic ? undefined : theme.textShadow;
+
+  // After the game, when the Rainbow wasn't found during play: the "spot
+  // the Rainbow" prompt, then (once answered) the revealed Rainbow — or the
+  // Rainbow found through it. It sits BELOW the solved categories, never in
+  // the top slot (which has folded away by then, see slotFolded).
+  const lateRainbowShown = showEndState && !rainbowFoundInPlay && !!rainbowHerring;
+  // A game read back from the server keeps an unanswered question, so
+  // changing device never takes it away — but only when the answer can be
+  // saved to that same game (a guest cannot read its id), and never a
+  // second time: one already given, right or wrong, is final.
+  const restoredPromptOpen = !restored || (!!restored.sessionId && !restored.bonusRainbowAttempted);
+  // The invitation is still on offer: nothing answered yet, and not hidden
+  // for the moment it takes to confirm with the server that a reopened game
+  // has not already used its prompt.
+  const spotPromptAvailable =
+    lateRainbowShown && !state.gotRainbow && bonusRainbowCorrect === null && !promptCheckPending && restoredPromptOpen;
+  const openSpotTheRainbow = useCallback(() => {
+    if (!promptAnsweredRef.current) setShowSpotModal(true);
+  }, []);
+  // From the results popup: close it, then open the real challenge — one
+  // dialog at a time, so the popup has handed focus back before the
+  // challenge takes it.
+  const handleSpotFromResults = useCallback(() => {
+    setResultsOpen(false);
+    requestAnimationFrame(() => openSpotTheRainbow());
+  }, [openSpotTheRainbow]);
+
+  // Opens the results by itself once, when the game ends in front of the
+  // player: after the final solve or loss cascade has settled and the
+  // emptied Rainbow space has folded away. Never for a game reopened
+  // already finished — View Results is there for that.
+  useEffect(() => {
+    if (!finishedThisVisit || !showEndState || resultsAutoOpenedRef.current) return;
+    const t = setTimeout(
+      () => {
+        resultsAutoOpenedRef.current = true;
+        setResultsOpen(true);
+      },
+      // A win first lets its confetti burst over the finished board for a
+      // moment; a loss waits only for the emptied space to fold.
+      prefersReducedMotion() ? 150 : state.isWon ? 1000 : slotFolded ? SLOT_FOLD_MS + 250 : 450,
+    );
+    return () => clearTimeout(t);
+    // slotFolded is settled by the time showEndState is: read once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedThisVisit, showEndState]);
+
+  const rainbowEndCard = lateRainbowShown && rainbowHerring ? (
+      !state.gotRainbow && bonusRainbowCorrect === null ? (
+        spotPromptAvailable ? (
+          <SpotRainbowPrompt theme={theme} onClick={openSpotTheRainbow} className="solved-bar solved-bar-rainbow" />
+        ) : null
+      ) : (
+        <RainbowRevealBar
+          categoryName={puzzle.rainbowCategoryName}
+          categoryEmoji={puzzle.rainbowCategoryEmoji}
+          categoryEmojiHintOnly={puzzle.rainbowCategoryEmojiHintOnly}
+          theme={theme}
+          words={rainbowHerring}
+          alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
+          textClass={rainbowCardTextClass}
+          background={rainbowCardBg}
+          textShadow={rainbowCardTextShadow}
+          curtain={rainbowVisible}
+          fitText
+        />
+      )
+  ) : null;
+
+  // ── One shared space for the instruction and the Rainbow ──
+  // Before the Rainbow is found the space shows the instruction; a Rainbow
+  // found during play then takes that same space instead of adding a row, so
+  // the board below never moves. The space is sized by an invisible copy of
+  // THIS puzzle's own Rainbow bar — its real name and all of its answers —
+  // stacked in the same grid cell, so it is always exactly tall enough. A
+  // game that ends without the Rainbow found folds the space away
+  // (slotFolded); anything Rainbow after that goes below the categories.
+  const rainbowInSlot = !!rainbowHerring && rainbowFoundInPlay;
+  const slotTaken = rainbowInSlot || state.isComplete;
+  // Once the real bar is showing it sizes the slot itself (same box, same
+  // text), so the invisible copy goes — never two copies of its words.
+  const realBarShown = rainbowInSlot;
+  const rainbowSlot = slotGone ? null : (
+    // board-bars: the same size container, one-tile-row height rule and gap
+    // as the solved bars below (square tiles on a Mini, the wide board's
+    // gaps where it has them), so the slot, the instruction's space and the
+    // Rainbow bar are exactly as tall as an ordinary category bar on every
+    // board; the gap under it is the board's own tile gap.
+    // rainbow-slot-fold (index.css) folds it to nothing once slotFolded —
+    // gliding when the game ends in front of the player, already folded
+    // when a finished game is reopened. Its margin folds with it.
+    <div className={`rainbow-slot-fold ${slotFolded ? "is-folded" : ""}`} aria-hidden={slotFolded || undefined}>
+    <div className="min-h-0 overflow-hidden">
+    <div
+      className={`board-bars rainbow-slot-grid grid [&>*]:[grid-area:1/1] ${
+        isMiniBoard ? "board-bars-square mb-2" : `mb-1.5 ${useWideBoard ? "board-bars-wide md:mb-3" : ""}`
+      }`}
+      style={{ "--board-cols": format.columns } as import("react").CSSProperties}
+      data-testid="rainbow-slot"
+    >
+      {rainbowHerring && !realBarShown && (
+        <div aria-hidden="true" className="invisible pointer-events-none">
+          <RainbowRevealBar
+            categoryName={puzzle.rainbowCategoryName}
+            categoryEmoji={puzzle.rainbowCategoryEmoji}
+            categoryEmojiHintOnly={puzzle.rainbowCategoryEmojiHintOnly}
+            theme={theme}
+            words={rainbowHerring}
+            alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
+            textClass={rainbowCardTextClass}
+            background="transparent"
+            curtain
+            fitText
+          />
+        </div>
+      )}
+      {/* One line at every width: the size follows the board's own width
+          (cqw of this slot), so the full sentence fits on a Full board, a
+          narrow phone and the capped Mini board alike, without wrapping or
+          scrolling. */}
+      <p
+        aria-hidden={slotTaken || undefined}
+        className={`self-center text-center font-sans font-bold text-foreground whitespace-nowrap leading-tight
+          text-[clamp(12px,4.75cqw,28px)] transition-opacity duration-300 ${slotTaken ? "opacity-0" : ""}`}
+      >
+        Select {SELECTION_COUNT_WORD[format.answersPerCategory] ?? format.answersPerCategory} words that share a connection.
+      </p>
+      {rainbowInSlot && rainbowHerring ? (
+        <RainbowRevealBar
+          categoryName={puzzle.rainbowCategoryName}
+          categoryEmoji={puzzle.rainbowCategoryEmoji}
+          categoryEmojiHintOnly={puzzle.rainbowCategoryEmojiHintOnly}
+          theme={theme}
+          words={rainbowHerring}
+          alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
+          textClass={rainbowCardTextClass}
+          background={rainbowCardBg}
+          textShadow={rainbowCardTextShadow}
+          curtain={rainbowVisible}
+          fitText
+        />
+      ) : null}
+    </div>
+    </div>
+    </div>
+  );
+
+  // The post-game Rainbow's own row, below the solved categories: the same
+  // size container and 80%-height Rainbow bar as the top slot.
+  const lateRainbowRow = rainbowEndCard ? (
+    <div
+      className={`board-bars ${isMiniBoard ? "board-bars-square" : useWideBoard ? "board-bars-wide" : ""}`}
+      style={{ "--board-cols": format.columns } as import("react").CSSProperties}
+      data-testid="late-rainbow"
+    >
+      {rainbowEndCard}
+    </div>
+  ) : null;
+
+  // ── Guess feedback, in its own row directly below the board ──
+  // After a wrong guess exactly one message shows, read from that guess's own
+  // stored result (useGame records it on the attempt at submission, with the
+  // existing one-away and near-Rainbow rules): "One Away... 🌈" for a
+  // near-Rainbow guess, "One Away..." for one away, otherwise "Incorrect".
+  //  - One Away (either kind) belongs to the exact set of tiles selected when
+  //    it was triggered — the submitted guess's words, by identity, so a
+  //    shuffle doesn't matter. It goes when that set changes (deselecting a
+  //    tile, Deselect All) or on its ×. A fifth tile can't be added to a full
+  //    selection, so clicking one changes nothing and keeps it; nor do clicks
+  //    on blank space or other controls.
+  //  - Incorrect goes on any click/tap on the board (which still does its
+  //    normal action), its ×, or Deselect All.
+  // Once dismissed, only a new submission can show one again. A message is
+  // armed by a submission in this visit, so a restored game never reopens its
+  // last guess's message. "Rainbow Spotted!" (3s) and "Already guessed!" (2s)
+  // keep useGame's timing.
+  const lastGuessIndex = useMemo(() => {
+    for (let i = state.guessHistory.length - 1; i >= 0; i--) {
+      if (!state.guessHistory[i].isHintMarker) return i;
+    }
+    return -1;
+  }, [state.guessHistory]);
+  const [feedbackFrom, setFeedbackFrom] = useState(Number.POSITIVE_INFINITY);
+  const dismissFeedback = useCallback(() => setFeedbackFrom(Number.POSITIVE_INFINITY), []);
+  const handleSubmit = useCallback(() => {
+    setFeedbackFrom(state.guessHistory.length);
+    submitGuess();
+  }, [state.guessHistory.length, submitGuess]);
+  const handleDeselectAll = useCallback(() => {
+    dismissFeedback();
+    deselectAll();
+  }, [dismissFeedback, deselectAll]);
+  const lastGuess = lastGuessIndex >= feedbackFrom ? state.guessHistory[lastGuessIndex] : undefined;
+  const triggeredFeedback: "almost" | "oneaway" | "incorrect" | null =
+    !lastGuess || lastGuess.isCorrect || lastGuess.isRainbow || state.isComplete
+      ? null
+      : lastGuess.isAlmostRainbow ? "almost" : lastGuess.isOneAway ? "oneaway" : "incorrect";
+  const triggeredSetStillSelected =
+    !!lastGuess &&
+    lastGuess.words.length === state.selectedWords.length &&
+    lastGuess.words.every((w) => state.selectedWords.includes(w));
+  const isOneAwayKind = triggeredFeedback === "almost" || triggeredFeedback === "oneaway";
+  // Hidden in the very render the set changes; the effect makes it final, so
+  // re-selecting the same tiles doesn't bring it back.
+  const guessFeedback = isOneAwayKind && !triggeredSetStillSelected ? null : triggeredFeedback;
+  useEffect(() => {
+    if (isOneAwayKind && !triggeredSetStillSelected) dismissFeedback();
+  }, [isOneAwayKind, triggeredSetStillSelected, dismissFeedback]);
+  // A new resolved miss supersedes any still-visible warning from an earlier
+  // duplicate submission. A duplicate never creates a new guess record.
+  const duplicateFeedback = guessFeedback ? null : alreadyGuessed;
+  const feedbackKind = duplicateFeedback ? `already-${duplicateFeedback}` : guessFeedback ?? (showRainbowPopup ? "spotted" : null);
+
+  // One visual family: a white pill with a strong purple outline and bold
+  // purple lettering (the Submit button's purple). The pill is sized to its
+  // content: the label (with its 🌈, if any) and the close button sit together
+  // as one group, centred with equal padding on both sides. Rainbow Spotted
+  // keeps its rainbow fill as the success message.
+  const pillBase = "relative inline-flex h-9 sm:h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-[15px] sm:text-base font-extrabold leading-none animate-fade-up motion-reduce:animate-none";
+  const purplePill = `${pillBase} border-2 border-[hsl(var(--brand-purple-to))] bg-white text-[hsl(258_68%_48%)] shadow-[0_2px_8px_-3px_rgba(139,92,246,0.45)] dark:shadow-none dark:bg-card dark:text-[hsl(var(--brand-purple-from))]`;
+  const oneAwayColor = guessFeedback === "oneaway" && lastGuess
+    ? miniOneAwayColor(puzzle, lastGuess.words, state.solvedGroups) : null;
+  const oneAwayCopy = `One Away...${oneAwayColor ? ` ${oneAwayColor.square}` : ""}`;
+  const feedbackAnnouncement = !feedbackKind
+    ? ""
+    : duplicateFeedback
+      ? (duplicateFeedback === "oneaway" ? "Already guessed — one away!" : "Already guessed!")
+      : guessFeedback === "incorrect" ? "Incorrect"
+      : guessFeedback === "almost" ? `One Away... ${theme.emoji}`
+      : guessFeedback === "oneaway" ? (oneAwayColor ? `One Away... ${oneAwayColor.name} category` : oneAwayCopy)
+      : theme.spottedMessage;
+  const remainingLives = Math.max(0, state.maxMistakes - state.mistakes);
+  const lifeAnnouncement = remainingLives === 1
+    ? "Last life."
+    : `${remainingLives} lives remaining.`;
+  const finalMiss = !!lastGuess && !lastGuess.isCorrect && !lastGuess.isRainbow &&
+    state.isComplete && !state.isWon && remainingLives === 0;
+  const spokenFeedback = finalMiss
+    ? `${lastGuess.isAlmostRainbow ? "One away from the Rainbow." : lastGuess.isOneAway ? "One away." : "Incorrect."} No lives remaining.`
+    : guessFeedback && !duplicateFeedback
+      ? `${feedbackAnnouncement}. ${lifeAnnouncement}`
+      : feedbackAnnouncement;
+  const feedbackPill = !feedbackKind ? null : guessFeedback && !duplicateFeedback ? (
+    <div className={`${purplePill} gap-2 px-3`} data-testid="guess-feedback">
+      {guessFeedback === "incorrect" ? "Incorrect" : guessFeedback === "almost" ? `One Away... ${theme.emoji}` : oneAwayCopy}
+      {/* 28px circle, with a 44px invisible tap area around it. */}
+      <button
+        onClick={dismissFeedback}
+        aria-label="Dismiss"
+        className="relative shrink-0 w-7 h-7 rounded-full flex items-center justify-center
+          game-submit bg-[linear-gradient(135deg,_hsl(var(--brand-purple-from)),_hsl(var(--brand-purple-to)))] text-white
+          before:absolute before:-inset-2 before:content-[''] active:scale-95 transition-transform
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <X className="w-4 h-4" strokeWidth={3} />
+      </button>
+    </div>
+  ) : duplicateFeedback ? (
+    <div className={`${purplePill} px-3.5`} data-testid="guess-feedback">
+      {duplicateFeedback === "oneaway" ? "Already guessed — one away!" : "Already guessed!"}
+    </div>
+  ) : (
+    // Animated (or static, per the Rainbow Animation setting) rainbow fill for
+    // the default theme; a themed bonus's gradient is a fixed image either way.
+    <div
+      data-testid="guess-feedback"
+      className={`${pillBase} px-3.5 shadow-md ${
+        theme.isDefault
+          ? showRainbow ? "rainbow-tile text-white" : "rainbow-tile-static text-[#292825]"
+          : "text-white"
+      }`}
+      style={!theme.isDefault ? { background: theme.gradient, textShadow: theme.textShadow } : undefined}
+    >
+      {theme.spottedMessage}
+    </div>
+  );
+
+
+  // Color Palette Mode buttons, below the Shuffle/Submit/Clear row, so
+  // neither turning the setting on nor switching modes can move the grid.
+  const paletteRow = colorPaletteMode && remainingWords.length > 0 ? (
+      <div className="flex items-center justify-center gap-2 mt-4">
+        <button
+          onClick={() => setPaletteMode("select")}
+          className={`relative w-10 h-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-foreground focus-visible:outline-offset-[5px] flex items-center justify-center
+            ${paletteMode === "select"
+              ? "text-background"
+              : "bg-secondary hover:bg-secondary/80"
+            }`}
+          aria-label="Select mode"
+          aria-pressed={paletteMode === "select"}
+        >
+          <MousePointer2 className="relative z-10 w-5 h-5" />
+          {paletteMode === "select" && <PaletteSelectionOutline />}
+        </button>
+        {/* One swatch per colour THIS FORMAT uses, in difficulty order —
+            Full gets Yellow/Green/Blue/Red, Mini gets Green/Blue/Red.
+            categorySwatches() is the shared list WordTile's double-tap
+            picker also renders, so the two colouring interfaces can never
+            drift apart; see categoryPalette.ts for why the fills are the
+            solved-bar CSS variables rather than hardcoded hexes. */}
+        {categorySwatches(format).map(({ difficulty, color, label, swatchClass }) => (
+          <button
+            key={color}
+            onClick={() => setPaletteMode(color)}
+            className={`relative w-10 h-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-foreground focus-visible:outline-offset-[5px] ${paletteMode === color ? "" : swatchClass}`}
+            aria-label={`${label} paint`}
+            aria-pressed={paletteMode === color}
+          >
+            {paletteMode === color && <PaletteSelectionOutline fill={`hsl(var(--group-${difficulty}))`} />}
+          </button>
+        ))}
+        <button
+          onClick={() => setPaletteMode("eraser")}
+          className={`relative w-10 h-10 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-foreground focus-visible:outline-offset-[5px] flex items-center justify-center
+            ${paletteMode === "eraser"
+              ? "text-background"
+              : "bg-secondary hover:bg-secondary/80"
+            }`}
+          aria-label="Eraser"
+          aria-pressed={paletteMode === "eraser"}
+        >
+          <Eraser className="relative z-10 w-5 h-5" />
+          {paletteMode === "eraser" && <PaletteSelectionOutline />}
+        </button>
+      </div>
+  ) : null;
 
   return (
     <>
@@ -1252,99 +1771,34 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
           <PuzzleModeBadge isRainbow={!!rainbowHerring} groupCount={format.categoryCount} />
         </div>
       )}
-      <p className="text-center font-sans text-[clamp(13px,4.2vw,16px)] font-bold tracking-wide text-foreground mb-2">
-        Select {SELECTION_COUNT_WORD[format.answersPerCategory] ?? format.answersPerCategory} words that share a connection!
-      </p>
-
-      {/* Color Palette Mode buttons. Fixed position: directly under the
-          instruction and ABOVE the solved bars, so solving a category never
-          moves it. Order: instruction, palette, solved bars, remaining board. */}
-      {colorPaletteMode && remainingWords.length > 0 && (
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <button
-            onClick={() => setPaletteMode("select")}
-            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all
-              ${paletteMode === "select"
-                ? "bg-foreground text-background ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                : "bg-secondary hover:bg-secondary/80"
-              }`}
-            aria-label="Select mode"
-          >
-            <MousePointer2 className="w-5 h-5" />
-          </button>
-          {/* One swatch per colour THIS FORMAT uses, in difficulty order —
-              Full gets Yellow/Green/Blue/Red, Mini gets Green/Blue/Red.
-              categorySwatches() is the shared list WordTile's double-tap
-              picker also renders, so the two colouring interfaces can never
-              drift apart; see categoryPalette.ts for why the fills are the
-              solved-bar CSS variables rather than hardcoded hexes. */}
-          {categorySwatches(format).map(({ color, label, swatchClass }) => (
-            <button
-              key={color}
-              onClick={() => setPaletteMode(color)}
-              className={`w-10 h-10 rounded-lg ${swatchClass} hover:scale-110 transition-all
-                ${paletteMode === color ? "ring-2 ring-foreground ring-offset-2 ring-offset-background scale-110" : ""}`}
-              aria-label={`${label} paint`}
-            />
-          ))}
-          <button
-            onClick={() => setPaletteMode("eraser")}
-            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all
-              ${paletteMode === "eraser"
-                ? "bg-foreground text-background ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                : "bg-secondary hover:bg-secondary/80"
-              }`}
-            aria-label="Eraser"
-          >
-            <Eraser className="w-5 h-5" />
-          </button>
-        </div>
-      )}
-
-      {/* Compact board wrapper — Mini only (see isMiniBoard above). Caps the
-          solved bars, Rainbow reveal bar and tile grid together at ~330px so
-          they all share one width and stop growing past it, while every
-          other element on the page (instruction, controls, mistakes/timer
-          row) is unaffected because it lives outside this div. */}
-      <div className={isMiniBoard ? "w-full max-w-[330px] mx-auto" : undefined}>
-      {/* Solved groups — rainbow is interleaved at the position it was actually
-          found (boardSlots), not always pinned to the top */}
+      {/* The board area: the instruction/Rainbow slot, the solved bars and the
+          tile grid. On a Mini it is capped at ~330px so all three share one
+          width and stop growing past it; the controls below keep the page
+          width. While "Incorrect" shows, any click or tap on it (tile, bar or
+          gap, by pointer or keyboard) dismisses it, in the capture phase, so
+          the click still does its normal job. */}
+      <div onClickCapture={guessFeedback === "incorrect" ? dismissFeedback : undefined} className={isMiniBoard ? "w-full max-w-[330px] mx-auto" : undefined}>
+      {rainbowSlot}
       {/* The solved bars. Spaced exactly like the tile grid (same gaps), and
           each bar is one tile row tall (.board-bars / .solved-bar in
           index.css), so a row becoming a bar leaves the board below where
-          it was. pt-2 keeps the unsolved board exactly where it always sat,
-          and is where the first bar lands — right on top of the first row.
-          relative: the bar of a category mid-solve-animation is positioned
-          against this list. z-[1]: one layer below the tile grid (z-[2]), so
-          animated tiles draw in front of solved bars. */}
+          it was. relative: the bar of a category mid-solve-animation is
+          positioned against this list. z-[1]: one layer below the tile grid
+          (z-[2]), so animated tiles draw in front of solved bars. */}
       <div
-        ref={barsListRef}
-        className={`board-bars relative z-[1] pt-2 ${
+        data-testid="solved-bars"
+        className={`board-bars relative z-[1] ${
           isMiniBoard
             ? `board-bars-square space-y-2 ${barsInFlow ? "mb-2" : ""}`
             : `space-y-1.5 ${barsInFlow ? "mb-1.5" : ""} ${useWideBoard ? `board-bars-wide md:space-y-3 ${barsInFlow ? "md:mb-3" : ""}` : ""}`
         }`}
         style={{ "--board-cols": format.columns } as import("react").CSSProperties}
       >
-        {boardSlots.map((slot) =>
-          slot.kind === "rainbow" ? (
-            <RainbowRevealBar
-              key="rainbow-reveal"
-              categoryName={puzzle.rainbowCategoryName}
-              categoryEmoji={puzzle.rainbowCategoryEmoji}
-              categoryEmojiHintOnly={puzzle.rainbowCategoryEmojiHintOnly}
-              theme={theme}
-              words={rainbowHerring!}
-              alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
-              textClass={rainbowCardTextClass}
-              background={rainbowCardBg}
-              textShadow={rainbowCardTextShadow}
-              curtain={rainbowVisible}
-            />
-          ) : (
+        {boardSlots.map((slot) => (
             <SolvedGroup
               key={slot.groupIdx}
               group={puzzle.groups[slot.groupIdx]}
+              fitText
               alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
               // animate-group-appear is only for bars that DIDN'T go through the
               // solve animation (reduced-motion path, loss cascade). Animated
@@ -1358,46 +1812,9 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
                   : undefined
               }
             />
-          )
-        )}
-
-        {/* Not on a board locked by a result this browser holds no copy of
-            (lockedByOfficialResult): the prompt would score a Rainbow onto an
-            empty local game whose outcome is unknown here. */}
-        {showEndState && !lockedFullResult && !state.gotRainbow && rainbowHerring && (
-          bonusRainbowCorrect === null ? (
-            // Hidden for the moment it takes to confirm with the server that
-            // a reopened game has not already used its prompt.
-            promptCheckPending ? null : (
-            <button
-              onClick={() => {
-                if (!promptAnsweredRef.current) setShowSpotModal(true);
-              }}
-              className="w-full rounded-lg py-3 px-4 text-center text-white
-                hover:opacity-90 transition-opacity active:scale-[0.99]
-                animate-rainbow-breathe animate-rainbow-shimmer"
-              style={{ background: theme.gradient, textShadow: theme.textShadow }}
-            >
-              <div className="font-tile font-bold text-[16px] md:text-[19px] leading-tight uppercase tracking-wide">{theme.spotPrompt}</div>
-              <div className="text-[13px] md:text-[15px] font-[575] leading-tight mt-0.5">Find one word from each group</div>
-            </button>
-            )
-          ) : (
-            <RainbowRevealBar
-              categoryName={puzzle.rainbowCategoryName}
-              categoryEmoji={puzzle.rainbowCategoryEmoji}
-              categoryEmojiHintOnly={puzzle.rainbowCategoryEmojiHintOnly}
-              theme={theme}
-              words={rainbowHerring}
-              alphabetizeCompleted={puzzle.alphabetizeCompleted ?? true}
-              textClass={rainbowCardTextClass}
-              background={rainbowCardBg}
-              textShadow={rainbowCardTextShadow}
-              curtain={rainbowVisible}
-            />
-          )
-        )}
+        ))}
       </div>
+      {lateRainbowRow}
 
       {/* Word grid. Stays mounted (empty) through the settle beat of the
           final solve, so its height can glide to zero like any other settle. */}
@@ -1454,17 +1871,18 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
                 tileColor={tileColors[word] ?? null}
                 onColorChange={setTileColor}
                 draggable={arrangeTiles}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDrop={handleDrop}
-                onTouchDragMove={handleTouchDragMove}
+                onDragStart={handleTileDragStart}
+                onDragMove={handleTileDragMove}
+                onDragEnd={handleTileDragEnd}
+                onDragCancel={handleTileDragCancel}
+                isLifted={liftedWord === word}
                 column={(index % format.columns) + 1}
                 format={format}
-                onTouchDragEnd={handleTouchDragEnd}
                 isEmojiPuzzle={puzzle.isEmojiPuzzle ?? false}
                 colorPaletteMode={colorPaletteMode}
                 isPaintMode={colorPaletteMode && paletteMode !== "select"}
                 squareTiles={isMiniBoard}
+                splitLongWords
                 data-word={word}
               />
             );
@@ -1474,124 +1892,46 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
       )}
       </div>
 
-
-      {/* Rainbow Spotted popup — animated (or static, per the Rainbow
-          Animation setting) rainbow-tile for the default theme; themed
-          gradients are already static images and always show regardless
-          of that setting, same as the actual game tiles. Static uses dark
-          ink text (better contrast on that softer gradient); animated and
-          themed keep the original white text. */}
-      {showRainbowPopup && (
-        <div className="flex justify-center mt-3 animate-fade-up">
-          <div
-            className={`${
-              theme.isDefault
-                ? showRainbow ? "rainbow-tile text-white" : "rainbow-tile-static text-[#292825]"
-                : "text-white"
-            } px-6 py-2.5 rounded-full text-sm font-bold shadow-lg`}
-            style={!theme.isDefault ? { background: theme.gradient, textShadow: theme.textShadow } : undefined}
-          >
-            {theme.spottedMessage}
-          </div>
+      {/* Guess feedback: a centred row of its own directly below the board,
+          present only while a message shows — it pushes the mistakes line and
+          controls down, and its space goes with it. The board never moves. */}
+      {feedbackPill && (
+        <div data-testid="feedback-row" className="mt-2 md:mt-4 flex justify-center">
+          {feedbackPill}
         </div>
       )}
+      {/* Announced through a region that is always present. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {spokenFeedback}
+      </div>
 
-      {/* Almost 🌈 takes priority over One Away */}
-      {almostRainbow ? (
-        <div className="flex justify-center mt-3 animate-fade-up">
-          <div className="bg-foreground text-background pl-5 pr-3 py-2 rounded-full text-sm font-semibold shadow-md flex items-center gap-2">
-            {theme.almostMessage}
-            <button
-              onClick={() => setAlmostRainbow(false)}
-              className="w-5 h-5 rounded-full bg-background/20 hover:bg-background/30 flex items-center justify-center transition-colors active:scale-95"
-              aria-label="Dismiss"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        </div>
-      ) : oneAway ? (
-        <div className="flex justify-center mt-3 animate-fade-up">
-          <div className="bg-foreground text-background pl-5 pr-3 py-2 rounded-full text-sm font-semibold shadow-md flex items-center gap-2">
-            One away…
-            <button
-              onClick={() => setOneAway(false)}
-              className="w-5 h-5 rounded-full bg-background/20 hover:bg-background/30 flex items-center justify-center transition-colors active:scale-95"
-              aria-label="Dismiss"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Already Guessed popup */}
-      {alreadyGuessed && (
-        <div className="flex justify-center mt-3 animate-fade-up">
-          <div className="bg-foreground text-background px-5 py-2 rounded-full text-sm font-semibold shadow-md">
-            {alreadyGuessed === "oneaway" ? "Already guessed — and one away!" : "Already guessed!"}
-          </div>
-        </div>
-      )}
-
-      {/* Mistakes dots — hidden when viewing an already-completed puzzle.
-          The running solve time is never shown during active play (on any
-          format) — timing itself, persistence, hidden-tab pausing and
-          completion logic are all unchanged in useGame/activeTimer; only
-          this live readout is gone. The frozen final time still appears
-          once the run finishes (see showEndState below) and still goes
-          into Mini's share text (generateShareText reads activeSecondsRef
-          regardless of whether this live span ever rendered). With no
-          second item in this row, the pill is simply centered. */}
+      {/* The inline label shares a fixed-height row with the meter. */}
       {!wasAlreadyComplete.current && (
-        <div className="mt-4 w-full flex items-center justify-center">
-          <MistakeDots mistakes={state.mistakes} max={state.maxMistakes} />
+        <div className="mt-2 md:mt-4 w-full flex items-center justify-center">
+          <MistakeDots mistakes={state.mistakes} max={state.maxMistakes} playing={!state.isComplete} />
         </div>
       )}
 
-      {/* Controls — a 3-column grid so Shuffle/Clear/Submit are always
-          exactly equal width and the row spans close to the board's own
-          width (100% on mobile, 80% on desktop), rather than three
-          fixed-width buttons floating narrower than the grid above them. */}
       {!state.isComplete && (
         <>
-          <div className="w-full md:w-[80%] mx-auto grid grid-cols-3 gap-2 mt-3">
+          <div className="mx-auto mt-2 grid w-full max-w-[328px] grid-cols-[48px_minmax(0,192px)_48px] items-center justify-center gap-2.5 sm:mt-3 sm:grid-cols-[50px_minmax(0,208px)_50px]">
             <button
+              type="button"
+              aria-label="Shuffle"
+              title="Shuffle"
               onClick={shuffle}
               disabled={isChecking || reveal !== null}
-              className={`w-full ${isMiniBoard ? "h-12" : "h-14"} rounded-full text-sm md:text-base font-bold transition-colors
-                bg-action-secondary-bg text-action-secondary-fg border border-transparent
-                shadow-[0_1px_2px_rgba(30,25,20,0.04),0_2px_6px_rgba(30,25,20,0.05)] dark:shadow-none
-                dark:bg-secondary dark:text-foreground dark:border-border
-                dark:hover:bg-muted active:scale-95 dark:disabled:opacity-40
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
-                focus-visible:ring-offset-2 focus-visible:ring-offset-background
-                disabled:cursor-default`}
+              className="game-side-control grid h-12 w-12 place-items-center rounded-full bg-[#ececec] text-[#383838] sm:h-[50px] sm:w-[50px]
+                transition-colors enabled:hover:bg-[#e0e0e0] enabled:active:scale-95 disabled:cursor-default disabled:opacity-50
+                dark:bg-secondary dark:text-foreground dark:enabled:hover:bg-muted
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              Shuffle
+              <span className="game-shuffle-glyph size-[24px]" aria-hidden="true" />
             </button>
             <button
-              onClick={deselectAll}
-              disabled={state.selectedWords.length === 0 || isChecking || reveal !== null}
-              className={`w-full ${isMiniBoard ? "h-12" : "h-14"} rounded-full text-sm md:text-base font-bold transition-colors
-                border border-transparent
-                shadow-[0_1px_2px_rgba(30,25,20,0.04),0_2px_6px_rgba(30,25,20,0.05)] dark:shadow-none
-                dark:bg-secondary dark:text-foreground dark:border-border
-                dark:hover:bg-muted active:scale-95 dark:disabled:opacity-40
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
-                focus-visible:ring-offset-2 focus-visible:ring-offset-background
-                disabled:cursor-default ${
-                  state.selectedWords.length === 0
-                    ? "bg-disabled-bg text-disabled-fg"
-                    : "bg-action-secondary-bg text-action-secondary-fg"
-                }`}
-            >
-              Deselect All
-            </button>
-            <button
-              onClick={submitGuess}
+              onClick={handleSubmit}
               disabled={state.selectedWords.length !== format.answersPerCategory || isChecking || reveal !== null}
-              className={`w-full ${isMiniBoard ? "h-12" : "h-14"} rounded-full text-sm md:text-base font-bold text-white transition-all
+              className={`game-submit w-full ${isMiniBoard ? "h-[52px]" : "h-[52px] sm:h-[60px]"} rounded-full text-[19px] md:text-[21px] font-bold text-white transition-all
                 bg-[linear-gradient(135deg,_hsl(var(--brand-purple-from)),_hsl(var(--brand-purple-to)))]
                 shadow-[0_6px_16px_-8px_rgba(139,92,246,0.45),inset_0_1px_0_rgba(255,255,255,0.3)]
                 hover:-translate-y-px active:scale-95
@@ -1602,18 +1942,32 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
             >
               Submit
             </button>
+            <button
+              type="button"
+              aria-label="Clear selection"
+              title="Clear selection"
+              onClick={handleDeselectAll}
+              disabled={state.selectedWords.length === 0 || isChecking || reveal !== null}
+              className="game-side-control group grid h-12 w-12 place-items-center rounded-full bg-[#ececec] text-[#383838] sm:h-[50px] sm:w-[50px]
+                transition-colors enabled:hover:bg-[#e0e0e0] enabled:active:scale-95 disabled:cursor-default
+                disabled:bg-[rgba(64,64,64,.05)] disabled:text-[#a5a5a5]
+                dark:bg-[#303030] dark:text-[#e8e8e8] dark:enabled:hover:bg-[#404040] dark:disabled:bg-[rgba(200,200,200,.05)] dark:disabled:text-[#929292]
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <svg className="size-6 group-disabled:size-5" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+                stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M9 9l6 6m0-6-6 6" />
+              </svg>
+            </button>
           </div>
+          {paletteRow}
           {(colorCodeTiles || colorPaletteMode) && hasAnyColor && (
-            // Same w-full md:w-[80%] mx-auto grid-cols-3 gap-2 math as the
-            // Shuffle/Deselect All/Submit row above, with the button in the
-            // center column only — guarantees this matches one of those
-            // buttons' width exactly (not an eyeballed value) while staying
-            // centered, rather than sizing its own single-button container.
-            <div className="w-full md:w-[80%] mx-auto grid grid-cols-3 gap-2 mt-3">
+            // This clears painted marks, independently of Clear selection.
+            <div className="w-full md:w-[80%] mx-auto grid grid-cols-3 gap-2 mt-2 sm:mt-3">
               <div aria-hidden="true" />
               <button
                 onClick={clearAllColors}
-                className="w-full h-12 rounded-full text-sm md:text-base font-bold transition-colors
+                className="game-secondary w-full h-12 rounded-full text-sm md:text-base font-bold transition-colors
                   bg-action-secondary-bg text-action-secondary-fg border border-transparent
                   dark:bg-transparent dark:border-border
                   dark:hover:bg-muted active:scale-95 dark:disabled:opacity-40
@@ -1637,20 +1991,71 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
         </>
       )}
 
-      {/* Hint pill */}
+      {/* The finished board's own actions, where the play controls were. */}
+      {showEndState && (
+        <div className="mt-3 sm:mt-4 flex flex-col items-center gap-3 text-center animate-fade-up motion-reduce:animate-none">
+            <>
+              <button
+                ref={viewResultsRef}
+                type="button"
+                onClick={() => setResultsOpen(true)}
+                className={`w-full md:w-[80%] max-w-[420px] ${isMiniBoard ? "h-12" : "h-12 sm:h-14"} rounded-full text-base font-bold text-white transition-all
+                  bg-[linear-gradient(135deg,_hsl(var(--brand-purple-from)),_hsl(var(--brand-purple-to)))]
+                  shadow-[0_6px_16px_-8px_rgba(139,92,246,0.45),inset_0_1px_0_rgba(255,255,255,0.3)]
+                  hover:-translate-y-px active:scale-95
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
+                  focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
+              >
+                View Results
+              </button>
+              {state.guessHistory.length > 0 && (!betaMode || (customMode && onReplay)) && (
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {/* Global Stats reads real official completions for this
+                      puzzle id — meaningless (and potentially confusing) for
+                      a puzzle that structurally can never have any while
+                      it's in Beta. Custom puzzles get their OWN lightweight
+                      stats button/modal instead — see CustomStatsModal. */}
+                  {!betaMode && (
+                    <button
+                      type="button"
+                      onClick={() => setShowGlobalStats(true)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border text-sm font-semibold
+                        hover:bg-secondary transition-all duration-150 active:scale-95 shadow-md"
+                    >
+                      <TrendingUp className="w-4 h-4" /> {customMode ? "Results" : "Global Stats"}
+                    </button>
+                  )}
+                  {customMode && onReplay && (
+                    <button
+                      type="button"
+                      onClick={onReplay}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border text-sm font-semibold
+                        hover:bg-secondary transition-all duration-150 active:scale-95 shadow-md"
+                    >
+                      <RotateCcw className="w-4 h-4" /> Replay
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+        </div>
+      )}
+
+      {/* Full Hint picture row; the Small Hint word chips below are unchanged. */}
       {fullHintVisible && (
         <div className="mt-4 flex justify-center">
           {hintVisible ? (
-            <div className="flex items-center gap-3 flex-wrap justify-center animate-fade-up">
+            <div className="flex w-full max-w-[740px] flex-wrap justify-center gap-2 animate-fade-up">
               {hintItems().map((item, i) => (
-                <span key={i} className="flex items-center gap-1.5 text-2xl leading-none">
-                  {item.color ? (
-                    <span className={`inline-block w-4 h-4 rounded-sm ${item.color}`} />
-                  ) : (
-                    <span>{item.squareEmoji}</span>
-                  )}
-                  <span className="text-base text-muted-foreground">:</span>
-                  <span data-testid="hint-visual">
+                <span
+                  key={i}
+                  role="group"
+                  aria-label={item.label}
+                  className="picture-hint-chip"
+                  data-hint-color={item.color}
+                  style={item.color === "bonus" ? { "--picture-hint-frame": theme.gradient } as CSSProperties : undefined}
+                >
+                  <span data-testid="hint-visual" className="picture-hint-content">
                     {splitCategoryVisual(item.emoji).map((part, k) =>
                       part.type === "text" ? (
                         <span key={k}>{part.value}</span>
@@ -1734,18 +2139,19 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
 
       {/* Guess History */}
       {settings?.guessHistory && incorrectGuesses.length > 0 && (
-        <div className="mt-3 rounded-2xl bg-card border border-border overflow-hidden">
+        // A narrower card than the board, its title left-aligned with the
+        // guess count.
+        <div className="mt-5 mx-auto w-[86%] sm:w-[72%] max-w-[600px] rounded-xl bg-card border border-border overflow-hidden">
           <button
             onClick={() => setHistoryExpanded((v) => !v)}
             aria-expanded={historyExpanded}
-            className="relative w-full px-4 py-3 text-center hover:bg-secondary/40 transition-colors"
+            className="relative w-full px-4 py-3 hover:bg-secondary/40 transition-colors text-left"
           >
-            {/* Centered relative to the full card width — the chevron below
-                is positioned absolutely so it doesn't shift this group off
-                center. */}
-            <span className="flex items-center justify-center gap-2">
-              <History className="w-4 h-4 text-muted-foreground shrink-0" />
-              <span className="text-sm font-bold text-foreground">Guess History</span>
+            <span className="flex items-center gap-2.5 pr-6">
+              <History className="w-5 h-5 text-foreground shrink-0" />
+              <span className="text-sm md:text-base font-semibold text-foreground">
+                Guess History ({incorrectGuesses.length})
+              </span>
             </span>
             <ChevronDown
               className={`absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
@@ -1754,34 +2160,43 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
             />
           </button>
           {historyExpanded && (
-            <div className="px-4 pb-3 divide-y divide-border">
+            <div className="mx-4 pt-2 pb-3 border-t border-border divide-y divide-border">
               {incorrectGuesses.map((g, i) => {
                 const sorted = [...g.words].sort((a, b) => a.localeCompare(b));
                 // Reuse the guess's own stored feedback (set at guess-time in
                 // useGame.ts) rather than re-deriving one-away/rainbow status
                 // from the final solved categories.
+                // Historical guesses precede today's solved state. Derive only
+                // the color from their own tiles, never reclassify the outcome.
+                const historyColor = g.isOneAway && !g.isAlmostRainbow
+                  ? miniOneAwayColor(puzzle, g.words, []) : null;
                 const label = g.isAlmostRainbow
                   ? "One Away 🌈"
                   : g.isOneAway
-                    ? "One Away"
+                    ? (format.id === "mini" ? `One Away${historyColor ? ` ${historyColor.square}` : ""}` : "One Away")
                     : "Incorrect";
 
                 return (
                   <div key={i} className="py-2 text-center first:pt-0 last:pb-0">
-                    <p className="text-xs font-semibold text-muted-foreground mb-1">{label}</p>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1" data-testid="history-feedback">
+                      <span aria-hidden={historyColor ? true : undefined}>{label}</span>
+                      {historyColor && <span className="sr-only">One Away {historyColor.name} category</span>}
+                    </p>
                     {/* Equal-width grid, one column per answer in a guess (4 on
                         Full, 3 on Mini), matching the Spot the Rainbow
                         selection rows — cell width never varies with word
                         length, and grid rows keep every cell the same
                         height even when one wraps to two lines. */}
+                    {/* A Full guess is two by two on phones and one row from
+                        sm up; a Mini guess (three words) is always one row. */}
                     <div
-                      className="grid gap-1"
-                      style={{ gridTemplateColumns: `repeat(${format.answersPerCategory}, minmax(0, 1fr))` }}
+                      className={`grid gap-1.5 ${format.answersPerCategory === 4 ? "grid-cols-2 sm:[grid-template-columns:var(--history-cols)]" : "[grid-template-columns:var(--history-cols)]"}`}
+                      style={{ "--history-cols": `repeat(${format.answersPerCategory}, minmax(0, 1fr))` } as import("react").CSSProperties}
                     >
                       {sorted.map((w, j) => (
                         <span
                           key={`${w}-${j}`}
-                          className="flex items-center justify-center min-w-0 bg-secondary text-foreground rounded-md px-0.5 py-1.5 text-[11px] sm:text-xs md:text-sm font-medium text-center leading-tight"
+                          className="flex items-center justify-center min-w-0 bg-secondary text-foreground rounded-lg px-1 py-1.5 text-xs md:text-sm font-medium text-center leading-tight"
                         >
                           {isCustomEmoji(w) ? (
                             <img
@@ -1810,91 +2225,13 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
         </div>
       )}
 
-      {/* Streak celebration */}
-      {showStreak && <StreakCelebration streak={streakToShow} />}
-
-      {/* End state — hide headline/subtitle when viewing already-completed puzzle */}
-      {showEndState && (
-        <div className="text-center mt-6 animate-fade-up">
-          {/* A board locked by an official result this browser has no copy
-              of is finished, but its outcome is unknown here — isWon is only
-              its default false. Say it is done without calling it a loss. */}
-          {lockedFullResult ? (
-            <p className="text-sm text-muted-foreground" data-testid="already-finished">
-              You've already finished this puzzle. Come back tomorrow!
-            </p>
-          ) : !wasAlreadyComplete.current && (
-            <>
-              <p className="text-lg font-bold">
-                {getResultHeadline(state.isWon, state.mistakes)}
-              </p>
-              <p className="text-sm text-muted-foreground mt-1">
-                {getResultSubtitle(state.isWon, state.mistakes)}
-              </p>
-            </>
-          )}
-
-          {/* The frozen solve time. Shown on a timed format for any finished
-              run — including one being revisited later, where the headline
-              above is suppressed — because "how long did that take me?" is
-              exactly what someone reopening a finished Mini wants to see.
-              Zero seconds is not rendered: a restored legacy run that never
-              recorded a time should say nothing rather than claim "0s". */}
-          {format.showsTimer && activeSeconds > 0 && (
-            <p className="text-sm font-semibold tabular-nums mt-2">
-              ⏳ {formatActiveTime(activeSeconds)}
-            </p>
-          )}
-
-          {state.guessHistory.length > 0 && (
-            <div className="mt-4 space-y-3">
-              {/* Custom brand-color visual grid — decorative only. The
-                  copied Share Score text below is built from
-                  generateShareLines()/generateShareText() exactly as
-                  before and is unaffected by this. */}
-              <ResultGrid rows={resultRows} />
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <button
-                  onClick={handleShare}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold
-                    hover:opacity-90 transition-all duration-150 active:scale-95 shadow-md"
-                >
-                  {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                  {copied ? "Copied!" : "Share Score"}
-                </button>
-                {/* Global Stats reads real official completions for this
-                    puzzle id — meaningless (and potentially confusing) for a
-                    puzzle that structurally can never have any while it's in
-                    Beta. Custom puzzles get their OWN lightweight stats
-                    button/modal instead of losing this row entirely — see
-                    CustomStatsModal below. */}
-                {!betaMode && (
-                  <button
-                    onClick={() => setShowGlobalStats(true)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border text-sm font-semibold
-                      hover:bg-secondary transition-all duration-150 active:scale-95 shadow-md"
-                  >
-                    <TrendingUp className="w-4 h-4" /> {customMode ? "Results" : "Global Stats"}
-                  </button>
-                )}
-                {customMode && onReplay && (
-                  <button
-                    onClick={onReplay}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border text-sm font-semibold
-                      hover:bg-secondary transition-all duration-150 active:scale-95 shadow-md"
-                  >
-                    <RotateCcw className="w-4 h-4" /> Replay
-                  </button>
-                )}
-              </div>
-              {/* Lucky Bot: the player's skill score and how it compares
-                  with everyone else who finished this puzzle. Official daily
-                  puzzles only, for the same reason as Global Stats above —
-                  a beta or custom puzzle has no official sessions to compare
-                  against. */}
-              {!betaMode && !customMode && !lockedFullResult && <LuckyBot puzzle={puzzle} state={state} rainbowPromptResult={bonusRainbowCorrect} />}
-            </div>
-          )}
+      {/* Lucky Bot: the player's skill score and how it compares with
+          everyone else who finished this puzzle. Official puzzles only, for
+          the same reason as Global Stats — a beta or custom puzzle has no
+          official sessions to compare against. */}
+      {showEndState && restored?.detail !== "summary" && state.guessHistory.length > 0 && !betaMode && !customMode && (
+        <div className="mt-6 animate-fade-up motion-reduce:animate-none">
+          <LuckyBot puzzle={puzzle} state={state} rainbowPromptResult={bonusRainbowCorrect} />
         </div>
       )}
 
@@ -1921,6 +2258,46 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
         />
       )}
 
+      <ResultsDialog
+          open={resultsOpen && showEndState}
+          onOpenChange={setResultsOpen}
+          headline={getResultHeadline(state.isWon, state.mistakes)}
+          // The frozen solve time, on a timed format. Zero seconds is not
+          // shown: a restored legacy run that never recorded a time says
+          // nothing rather than claim "0s".
+          timeLabel={format.showsTimer && activeSeconds > 0 ? formatActiveTime(activeSeconds) : null}
+          // A game restored with its outcome only has no rows to show and
+          // nothing honest to share; it lists what its record does say.
+          resultRows={restoredSummary ? [] : resultRows}
+          onShare={restoredSummary ? null : handleShare}
+          summary={restoredSummary ? { facts: restoredFacts, note: "Detailed results aren't available for this game." } : null}
+          copied={copied}
+          // Personal stats only where play counts toward them.
+          statsFormat={betaMode || customMode ? null : format}
+          statsPending={finishedThisVisit && officialAttempt === null}
+          // The flame celebrates a win, as it always has. (The server starts
+          // a brand-new player's streak at 1 even on a lost first game;
+          // the stats row still says so, but a loss is never celebrated.)
+          showStreak={isDailyStreakGame && state.isWon}
+          animateStreak={streakNewlyEarned && !streakAnimatedRef.current}
+          onStreakAnimated={handleStreakAnimated}
+          spotTheme={spotPromptAvailable ? theme : null}
+          onSpotRainbow={handleSpotFromResults}
+          returnFocusRef={viewResultsRef}
+          // Up next and Friends' results. Friends' results belong to the
+          // official Daily only (never Archive, Beta or custom), and the
+          // player's own row starts from this board's outcome.
+          gameFormat={format.id}
+          officialDaily={isDailyStreakGame}
+          puzzleId={puzzle.id}
+          solved={state.isWon}
+          mistakes={state.mistakes}
+          // Custom puzzles: an optional 1-5 rating, only once the game is over
+          // (won, or lost by playing to the end) and only for a signed-in
+          // player; the row itself hides for the author.
+          rating={customMode && state.isComplete && user && communityPuzzlesOn() ? <CustomPuzzleRating shareId={puzzle.id} /> : null}
+        />
+
       {rainbowHerring && (
         <SpotTheRainbowModal
           open={showSpotModal}
@@ -1935,5 +2312,121 @@ export function GameBoard({ puzzle, settings, user = null, clearColorsTrigger = 
       {/* Silly Saturday modal — rendered outside the preload gate so it appears immediately */}
       <SillySaturdayModal isEmojiPuzzle={!!puzzle.isEmojiPuzzle} puzzleId={puzzle.id} />
     </>
+  );
+}
+
+/**
+ * Whether this browser's board can be shown straight away, or the server
+ * must first be asked about a finished game this browser has no copy of.
+ */
+type FinishedGameCheck =
+  | { status: "checking" }
+  | { status: "failed" }
+  | { status: "ready"; restored: RestoredGame | null };
+
+/** How long to wait for that answer before offering Retry. */
+const FINISHED_GAME_CHECK_TIMEOUT_MS = 10_000;
+
+/**
+ * The game board, for whoever is playing (see lib/progressOwner.ts).
+ *
+ * When this browser has the player's own progress for the puzzle — a game
+ * underway or finished here — the board opens from it at once, as it always
+ * has. When it has none, the board waits while the server is asked whether
+ * this player already finished the puzzle elsewhere (another device, or
+ * before this browser was cleared):
+ *
+ *   checking  a plain loading state — never a playable board that might
+ *             turn out to be already finished
+ *   found     the finished game, read back from the server (lib/finishedGame.ts)
+ *   none      a fresh board
+ *   failed    "couldn't load your result" with Retry. There is deliberately
+ *             no way past it: "we don't know" is not "you haven't played",
+ *             and a fresh board here could not count anyway.
+ *
+ * Every answer is tied to the player and puzzle it was asked about; one that
+ * arrives after either has changed, or after Retry, is ignored.
+ *
+ * Beta and custom puzzles never have an official result, so they open at once.
+ */
+export function GameBoard(props: GameBoardProps) {
+  const { puzzle, betaMode = false, customMode = false, variant = "default", wideBoard = false } = props;
+  const owner = useProgressOwner();
+  const mode = customMode ? "custom" : betaMode ? "beta" : "official";
+  const storageId = progressStorageId(puzzle.id, formatOf(puzzle), mode, owner);
+  const checkKey = `${ownerKey(owner)}|${storageId}`;
+
+  // Decided once per player and puzzle: a game the player starts on this
+  // board then saves progress, which must not send it back to "checking".
+  // Without a known player (a board rendered outside the app's
+  // OnboardingGate, as unit tests do) there is no one to ask about.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const needsCheck = useMemo(() => mode === "official" && owner !== null && loadProgress(storageId) === null, [checkKey, mode]);
+
+  const [attempt, setAttempt] = useState(0);
+  const [answer, setAnswer] = useState<{ forKey: string; check: FinishedGameCheck } | null>(null);
+
+  useEffect(() => {
+    if (!needsCheck || !owner) return;
+    let current = true;
+    const settle = (check: FinishedGameCheck) => {
+      if (!current) return;
+      current = false;
+      clearTimeout(timer);
+      setAnswer({ forKey: checkKey, check });
+    };
+    const timer = setTimeout(() => settle({ status: "failed" }), FINISHED_GAME_CHECK_TIMEOUT_MS);
+    lookupFinishedGame(puzzle, owner).then(
+      (found) => settle({ status: "ready", restored: found.status === "found" ? found.game : null }),
+      (err) => {
+        console.error("Could not check for a finished game:", err);
+        settle({ status: "failed" });
+      }
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+    // checkKey stands for the player and puzzle; attempt is Retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsCheck, checkKey, attempt]);
+
+  const check: FinishedGameCheck = !needsCheck
+    ? { status: "ready", restored: null }
+    : answer && answer.forKey === checkKey
+      ? answer.check
+      : { status: "checking" };
+
+  if (check.status === "ready") {
+    return <GameBoardView key={checkKey} {...props} owner={owner} restored={check.restored} />;
+  }
+
+  const width = variant === "dailyHomepage" || wideBoard ? "max-w-[840px] px-3 md:px-0" : "max-w-lg px-2";
+  return (
+    <div className={`w-full mx-auto flex flex-col items-center justify-center py-20 text-center ${width}`}>
+      {check.status === "checking" ? (
+        <div role="status" data-testid="finished-check-loading">
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+          <span className="sr-only">Loading</span>
+        </div>
+      ) : (
+        <div data-testid="finished-check-failed">
+          <p className="text-base font-medium">We couldn't load your result for this puzzle.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Check your connection and try again.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAnswer(null);
+              setAttempt((n) => n + 1);
+            }}
+            className="mt-4 px-5 py-2.5 rounded-full text-sm font-semibold transition-opacity hover:opacity-90 active:scale-95
+              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            style={{ background: "hsl(var(--foreground))", color: "hsl(var(--background))" }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
