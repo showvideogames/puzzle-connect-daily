@@ -51,7 +51,7 @@ function SentRow({ request, onCancel }: { request: SentRequest; onCancel: (id: s
   return (
     <li className="border-t border-border py-2 first:border-t-0" data-testid="sent-request">
       <div className="flex items-center gap-3">
-        <ProfileAvatar animalId={request.animalId} backgroundColor={request.backgroundColor} size={44} />
+        <ProfileAvatar name={request.displayName} animalId={request.animalId} backgroundColor={request.backgroundColor} size={44} />
         <span className="min-w-0 flex-1 truncate text-base font-bold text-foreground">{request.displayName}</span>
         <button
           type="button"
@@ -169,7 +169,7 @@ export function AddFriendScreen({ pictureSrc, onBack, onShareLink, onCopyLink, o
         <section className={`${card} mt-3 text-center`} data-testid="found-person">
           <h2 className={cardTitle}>Is this your friend?</h2>
           <div className="mt-3">
-            <ProfileAvatar animalId={step.person.animalId} backgroundColor={step.person.backgroundColor} size={88} />
+            <ProfileAvatar name={step.person.displayName} animalId={step.person.animalId} backgroundColor={step.person.backgroundColor} size={88} />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground [overflow-wrap:anywhere]">{step.person.displayName}</p>
           <SharingNotice audience="friend" />
@@ -183,7 +183,7 @@ export function AddFriendScreen({ pictureSrc, onBack, onShareLink, onCopyLink, o
 
       {step.kind === "sent" && (
         <section role="status" className={`${card} mt-3 text-center`} data-testid="request-sent">
-          <ProfileAvatar animalId={step.person.animalId} backgroundColor={step.person.backgroundColor} size={72} />
+          <ProfileAvatar name={step.person.displayName} animalId={step.person.animalId} backgroundColor={step.person.backgroundColor} size={72} />
           <h2 className={`${cardTitle} mt-2`}>Request sent</h2>
           <p className="mt-1 text-base text-foreground">{step.person.displayName} needs to accept before you're friends.</p>
           <button type="button" onClick={onBack} className={`${primaryAction} mt-3 h-12 w-full text-base`}>Back to Friends</button>

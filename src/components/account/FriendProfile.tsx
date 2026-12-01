@@ -54,7 +54,7 @@ export function FriendProfile({
       </div>
       <div className="flex flex-col items-center text-center">
         <ProfileAvatar
-          animalId={friend.animalId}
+          name={friend.name} animalId={friend.animalId}
           backgroundColor={friend.backgroundColor}
           size={144}
           className="max-[359px]:!h-28 max-[359px]:!w-28"

@@ -27,7 +27,7 @@ export function FriendInviteCard({ inviterName, inviter, signedIn, displayName, 
   const notNow = <button type="button" onClick={onContinue} className={`${outlineAction} mt-3 h-12 ${onDecline ? "flex-1" : "w-full"} text-base`}>Not now</button>;
   return (
     <main className={`${accountPanel} mx-auto w-full max-w-[32rem] px-5 py-6 text-center sm:px-10 sm:py-10`} data-testid="friend-invite">
-      {inviter && <ProfileAvatar animalId={inviter.animalId} backgroundColor={inviter.backgroundColor} size={88} className="mb-3" />}
+      {inviter && <ProfileAvatar name={inviterName} animalId={inviter.animalId} backgroundColor={inviter.backgroundColor} size={88} className="mb-3" />}
       <h1 className="font-tile text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-foreground [overflow-wrap:anywhere] [text-wrap:balance] sm:text-4xl">
         {added ? <>You and {inviterName} are friends</> : <>{inviterName} wants to be friends</>}
       </h1>

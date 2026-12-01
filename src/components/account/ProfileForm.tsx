@@ -37,6 +37,7 @@ interface ProfileFormProps {
  * readers work without any code here.
  */
 export function ProfileForm({ mode, initial, onSave, onCancel, onLater, onDraftChange, onDirtyChange, notice }: ProfileFormProps) {
+  const availableAvatars = ([...AVATAR_IDS, 'hippo', 'corgi'] as const).filter(id => id !== "lion");
   const [name, setName] = useState(initial.displayName ?? "");
   const [animalId, setAnimalId] = useState<AvatarId>(initial.animalId);
   const [color, setColor] = useState<ProfileColor>(initial.backgroundColor);
@@ -92,7 +93,7 @@ export function ProfileForm({ mode, initial, onSave, onCancel, onLater, onDraftC
       {notice}
 
       <div className="flex justify-center">
-        <ProfileAvatar animalId={animalId} backgroundColor={color} size={132} label className="max-sm:!h-[4.75rem] max-sm:!w-[4.75rem]" />
+        <ProfileAvatar name={name} animalId={animalId} backgroundColor={color} size={132} label className="max-sm:!h-[4.75rem] max-sm:!w-[4.75rem]" />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -129,7 +130,7 @@ export function ProfileForm({ mode, initial, onSave, onCancel, onLater, onDraftC
       <fieldset className="min-w-0">
         <legend className="mb-1 text-sm font-semibold text-foreground sm:mb-2">Choose your avatar</legend>
         <div className={`grid gap-1 sm:gap-1.5 ${showAll ? "grid-cols-4 min-[360px]:grid-cols-5" : "grid-cols-6 sm:grid-cols-3"}`}>
-          {(showAll ? AVATAR_IDS : FEATURED_AVATARS).map((option) => (
+          {(showAll ? availableAvatars : FEATURED_AVATARS).map((option) => (
             <label key={option} title={avatarLabel(option)} className="relative flex cursor-pointer justify-center p-0.5 sm:p-1.5">
               <input
                 type="radio"
@@ -156,7 +157,7 @@ export function ProfileForm({ mode, initial, onSave, onCancel, onLater, onDraftC
             className="mt-1 w-full rounded-lg py-1 text-sm font-semibold text-[hsl(258_90%_45%)] sm:mt-2 sm:py-1.5 hover:underline
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-[hsl(258_100%_82%)]"
           >
-            Show all {AVATAR_IDS.length} avatars
+            Show all {availableAvatars.length} avatars
           </button>
         )}
       </fieldset>

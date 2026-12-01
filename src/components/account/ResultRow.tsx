@@ -21,7 +21,7 @@ export function ResultRow({ result, open, onToggle, actions, navigation = false,
   const panel = useId();
   const person = (
     <>
-      <ProfileAvatar animalId={result.animalId} backgroundColor={result.backgroundColor} size={avatarSize} />
+      <ProfileAvatar name={result.name} animalId={result.animalId} backgroundColor={result.backgroundColor} size={avatarSize} />
       <span className="min-w-0 flex-1 text-left">
         <span className={`line-clamp-2 break-words ${rowName}`}>{result.isYou ? "You" : result.nickname || result.name}</span>
         {!result.isYou && result.favorite && <span className="block text-xs font-semibold text-slate">★ Favorite</span>}

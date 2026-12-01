@@ -233,7 +233,7 @@ export function FriendsHome({
                       className="flex w-[4.75rem] flex-col items-center gap-1.5 rounded-xl p-1 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(258_90%_52%)]"
                     >
                       <ProfileAvatar
-                        animalId={friend.animalId}
+                        name={friend.name} animalId={friend.animalId}
                         backgroundColor={friend.backgroundColor}
                         size={64}
                       />
@@ -325,7 +325,7 @@ export function FriendsHome({
                     onClick={() => open(friend)}
                   >
                     <ProfileAvatar
-                      animalId={friend.animalId}
+                      name={friend.name} animalId={friend.animalId}
                       backgroundColor={friend.backgroundColor}
                       size={48}
                       className="max-[359px]:!h-10 max-[359px]:!w-10"

@@ -16,7 +16,7 @@ import type {
 } from "@/social/contract";
 import type { FriendResult } from "./friendResults";
 import { GROUP_EMBLEMS, type GroupEmblemId } from "./groupEmblems";
-import { AVATAR_IDS, PROFILE_COLORS, newProfile, type AvatarId, type ProfileColor, type SharedProfile } from "./sharedProfile";
+import { RENDERABLE_AVATAR_IDS, PROFILE_COLORS, newProfile, type AvatarId, type ProfileColor, type SharedProfile } from "./sharedProfile";
 
 /**
  * From the shared contract's answers to the props the existing screens take,
@@ -43,7 +43,7 @@ export interface ScreenFace {
 }
 
 function animalOf(id: string): AvatarId {
-  return AVATAR_IDS.includes(id as AvatarId) ? (id as AvatarId) : newProfile().animalId;
+  return RENDERABLE_AVATAR_IDS.includes(id as AvatarId) ? (id as AvatarId) : newProfile().animalId;
 }
 
 function colorOf(hex: string): ProfileColor {

@@ -55,7 +55,7 @@ function GameCard({ game, cover }: { game: CatalogGame; cover: ReactNode }) {
 export function GamePicker({ games, profile, onOpenProfile, renderCover, embedded = false }: GamePickerProps) {
   const Heading = embedded ? "h2" : "h1";
   const avatar = profile && (
-    <ProfileAvatar animalId={profile.animalId} backgroundColor={profile.backgroundColor} size={56} />
+    <ProfileAvatar name={profile.displayName} animalId={profile.animalId} backgroundColor={profile.backgroundColor} size={56} />
   );
   return (
     <section aria-labelledby="game-picker-title" data-testid="game-picker">
