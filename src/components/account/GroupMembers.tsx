@@ -35,7 +35,7 @@ export function GroupMembers({ group, members, problem, note, onBack, onRemove, 
     {members && <ul className="mt-3 divide-y divide-border" aria-label="Group members">
       {members.map(member => <li key={member.memberRef} className="py-3">
         <div className="flex items-center gap-3">
-          <ProfileAvatar animalId={member.animalId} backgroundColor={member.backgroundColor} size={44} />
+          <ProfileAvatar name={member.name} animalId={member.animalId} backgroundColor={member.backgroundColor} size={44} />
           <div className="min-w-0 flex-1">
             <p className={`${rowName} break-words`}>{member.name}{member.isMe ? ' (you)' : ''}</p>
             {member.isOwner && <p className={rowMeta}>Owner</p>}

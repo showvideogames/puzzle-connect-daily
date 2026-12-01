@@ -2,6 +2,7 @@ import { AVATAR_FRAMING, avatarLabel, avatarSrc } from "@/lib/avatarManifest";
 import type { AvatarId } from "@/lib/sharedProfile";
 
 interface ProfileAvatarProps {
+  name?: string | null;
   animalId: AvatarId;
   /** The circle's color. Left out, the picture sits on whatever is behind it, as the picker's choices do. */
   backgroundColor?: string;
@@ -12,7 +13,11 @@ interface ProfileAvatarProps {
 }
 
 /** A player's avatar: a transparent picture framed inside a circle of their color. */
-export function ProfileAvatar({ animalId, backgroundColor, size = 48, label = false, className = "" }: ProfileAvatarProps) {
+export function ProfileAvatar({ name, animalId, backgroundColor, size = 48, label = false, className = "" }: ProfileAvatarProps) {
+  if (animalId === "lion") {
+    const initial = Array.from(name?.trim() ?? "")[0]?.toUpperCase() || "?";
+    return <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${className}`} style={{ width: size, height: size, backgroundColor, color: "#1F1B2D" }} aria-hidden={!label} aria-label={label ? "Profile initial" : undefined}>{initial}</span>;
+  }
   const { scale, x = 0, y } = AVATAR_FRAMING[animalId];
   return (
     <span

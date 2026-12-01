@@ -168,7 +168,7 @@ function Rows({ results, format, myName }: RowsProps) {
             result.isYou ? "bg-[hsl(258_70%_93%)] dark:bg-[hsl(258_28%_28%)]" : ""
           }`}
         >
-          <ProfileAvatar animalId={result.animalId} backgroundColor={result.backgroundColor} size={40} />
+          <ProfileAvatar name={result.name} animalId={result.animalId} backgroundColor={result.backgroundColor} size={40} />
           {/* Room for a short name and " (you)" before anything truncates. */}
           <span data-testid="row-name" className="flex min-w-[6.5rem] flex-1 text-base font-bold text-foreground">
             <span className="min-w-0 truncate">{result.isYou ? (myName ?? "You") : result.name}</span>

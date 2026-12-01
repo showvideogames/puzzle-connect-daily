@@ -14,7 +14,8 @@ export const AVATAR_IDS = [
   "sloth", "deer", "basketball", "football", "soccer", "baseball-bat", "pizza", "hamburger", "ghost", "frankenstein",
 ] as const;
 
-export type AvatarId = (typeof AVATAR_IDS)[number];
+export const RENDERABLE_AVATAR_IDS = [...AVATAR_IDS, 'hippo', 'corgi'] as const;
+export type AvatarId = (typeof RENDERABLE_AVATAR_IDS)[number];
 
 /** The picker's short list; the rest are one tap away. */
 export const FEATURED_AVATARS: readonly AvatarId[] = ["fox", "bear", "owl", "frog", "rabbit", "otter"];
@@ -56,7 +57,7 @@ export function validProfile(value: unknown): value is SharedProfile {
   const profile = value as SharedProfile | null;
   return !!profile
     && profile.version === 1
-    && AVATAR_IDS.includes(profile.animalId)
+    && RENDERABLE_AVATAR_IDS.includes(profile.animalId)
     && PROFILE_COLORS.some((color) => color.hex === profile.backgroundColor)
     && (profile.displayName === undefined || validDisplayName(profile.displayName));
 }
