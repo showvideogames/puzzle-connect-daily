@@ -16,7 +16,17 @@ import { communityPuzzlesOn } from "@/lib/communityFlag";
 import { AppMenuDrawer } from "@/components/AppMenuDrawer";
 import { listCommunityPuzzles } from "@/lib/customPuzzles";
 
-const EXISTING = ["Today's puzzle", "Rainbow Mini", "Puzzle archive", "Mini archive", "Create a puzzle", "How to play"];
+// The illustrated menu (pull request #128) title-cased the labels, moved Puzzle
+// Archive ahead of Rainbow Mini and gave three cards a one-line description,
+// which is part of each link's text.
+const EXISTING = [
+  "Today's Puzzle",
+  "Puzzle Archive" + "Past daily puzzles.",
+  "Rainbow Mini" + "A smaller daily.",
+  "Mini Archive" + "Past mini puzzles.",
+  "Create A Puzzle",
+  "How To Play",
+];
 
 async function menuLinks() {
   render(<MemoryRouter><AppMenuDrawer onFeedback={() => {}} /></MemoryRouter>);
@@ -44,7 +54,7 @@ describe("menu", () => {
     vi.stubEnv("VITE_COMMUNITY_PUZZLES", "preview");
     const links = await menuLinks();
     expect(links.filter((l) => l !== "Community Puzzles")).toEqual(EXISTING);
-    expect(links.indexOf("Community Puzzles")).toBe(links.indexOf("Create a puzzle") - 1);
+    expect(links.indexOf("Community Puzzles")).toBe(links.indexOf("Create A Puzzle") - 1);
   });
 });
 
