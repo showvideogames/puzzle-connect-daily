@@ -1,0 +1,57 @@
+name: CI
+
+# Unit tests and the production build, on every pull request to main and on
+# every push to main. e2e.yml covers TypeScript, the PGlite schema check and
+# the browser suite on pull requests only; nothing else ran the vitest suite
+# or `vite build`, and nothing at all ran after a merge. This workflow is
+# that missing gate: cheap (no database, no browser), and on main as well, so
+# a merge that breaks the unit suite or the build is visible on main itself.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A newer push to the same branch or pull request supersedes the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only: no secrets, no deploys, nothing written back to the repository.
+# The unit suite's Supabase settings are non-secret fixtures in
+# vitest.config.ts, and the build needs no environment at all.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # package.json declares "engines": { "node": ">=22" }; run on that floor.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        id: install
+        run: npm ci
+
+      # Each check still runs and reports when an earlier one failed (as in
+      # e2e.yml): one run gives all three answers. The job fails if any does.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
