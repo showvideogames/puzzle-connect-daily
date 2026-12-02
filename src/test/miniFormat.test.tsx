@@ -110,7 +110,11 @@ function reduceMotion() {
 
 async function settle() {
   await act(async () => {
-    for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 0));
+    if (vi.isFakeTimers()) {
+      await vi.advanceTimersByTimeAsync(25);
+    } else {
+      for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 0));
+    }
   });
 }
 
@@ -617,9 +621,18 @@ describe("share output", () => {
 
   it("a Full Rainbow row is still four wide", async () => {
     const view = mount(fullPuzzle);
-    await guess(view, ["y1", "gg1", "bb1", "rr1"]); // the herring
-    await settle();
-    expect(view.result.current.state.gotRainbow).toBe(true);
+    // Let the popup complete its lifecycle while this hook and its DOM are mounted.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await guess(view, ["y1", "gg1", "bb1", "rr1"]); // the herring
+      await settle();
+      expect(view.result.current.state.gotRainbow).toBe(true);
+      expect(view.result.current.showRainbowPopup).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(view.result.current.showRainbowPopup).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
     await guess(view, ["y1", "y2", "y3", "y4"]);
     await guess(view, ["gg1", "gg2", "gg3", "gg4"]);
     await guess(view, ["bb1", "bb2", "bb3", "bb4"]);
