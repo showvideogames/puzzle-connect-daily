@@ -1285,7 +1285,9 @@ export function useGame(
         // mistake update happen together (the outcome wasn't revealed before).
         vibrateError();
         setShaking(true);
-        setTimeout(() => setShaking(false), WRONG_SHAKE_MS);
+        // Owned by this mounted board like the loss reveal: cleared on unmount,
+        // so a late timer never updates a board that is gone.
+        lossRevealTimers.current.push(setTimeout(() => setShaking(false), WRONG_SHAKE_MS));
 
         if (isAlmostRainbow) setAlmostRainbow(true);
         else if (isOneAway) setOneAway(true);
