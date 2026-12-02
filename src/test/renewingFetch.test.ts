@@ -160,3 +160,45 @@ it('preserves a consumed Request body for the one retry', async () => {
   expect((await renewingFetch(async () => 'fresh', base)(request)).status).toBe(200);
   expect(bodies).toEqual(['{"value":42}', '{"value":42}']);
 });
+
+// Carried from #74: an expired pass is refused differently outside the
+// database. Storage answers 400 with the reason only in the body, and the
+// server-function gateway (submit-feedback runs with verify_jwt = true)
+// answers 401 "Invalid JWT". Both must renew and retry like the database does.
+describe('storage and server functions', () => {
+  const UPLOAD = 'https://project.supabase.co/storage/v1/object/emojis/a.png';
+  const FUNCTION = 'https://project.supabase.co/functions/v1/submit-feedback';
+  const expiredStorage = () =>
+    new Response('{"statusCode":"403","error":"InvalidJWT","message":"\\"exp\\" claim timestamp check failed"}', { status: 400 });
+  const expiredFunction = () => new Response('{"code":401,"message":"Invalid JWT"}', { status: 401 });
+
+  it.each([
+    ['a storage upload refused with 400', UPLOAD, expiredStorage],
+    ['a storage request refused with 403', UPLOAD, () => new Response('{"error":"InvalidJWT","message":"jwt expired"}', { status: 403 })],
+    ['a server-function call', FUNCTION, expiredFunction],
+  ] as const)('renews and retries %s for an expired pass', async (_label, url, refused) => {
+    const base = vi.fn<typeof fetch>().mockResolvedValueOnce(refused()).mockResolvedValueOnce(ok());
+    const renew = vi.fn(async () => 'fresh-token');
+    const res = await renewingFetch(renew, base)(url, { method: 'POST', body: '{}', headers: { Authorization: 'Bearer stale' } });
+    expect(res.status).toBe(200);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(authOf(base.mock.calls[1][1])).toBe('Bearer fresh-token');
+  });
+
+  it('leaves a storage refusal that is not about the pass alone', async () => {
+    const rls = () => new Response('{"statusCode":"403","error":"Unauthorized","message":"new row violates row-level security policy"}', { status: 400 });
+    const renew = vi.fn(async () => 'new');
+    const res = await renewingFetch(renew, vi.fn(async () => rls()))(UPLOAD, { headers: { Authorization: 'Bearer stale' } });
+    expect(res.status).toBe(400);
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it('leaves a server function\'s own validation answer alone', async () => {
+    const invalid = () => new Response('{"error":"Captcha verification failed","details":["timeout-or-duplicate"]}', { status: 400 });
+    const renew = vi.fn(async () => 'new');
+    const res = await renewingFetch(renew, vi.fn(async () => invalid()))(FUNCTION, { headers: { Authorization: 'Bearer stale' } });
+    expect(res.status).toBe(400);
+    expect(renew).not.toHaveBeenCalled();
+  });
+});
