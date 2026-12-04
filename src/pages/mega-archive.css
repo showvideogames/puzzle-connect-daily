@@ -1,0 +1,7 @@
+.mega-archive.wrap{max-width:34rem;padding:clamp(1rem,5vw,2.5rem) 1rem}
+.mega-archive h1{font-size:clamp(1.6rem,7vw,2.5rem);margin:1rem 0}
+.mega-archive ul{display:grid;gap:.75rem;list-style:none;padding:0}
+.mega-archive a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
+.mega-archive li a{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:3.25rem;border:1px solid currentColor;border-radius:.75rem;padding:.5rem 1rem;text-decoration:none}
+.mega-archive li a:focus-visible,.mega-archive li a:hover{outline:2px solid currentColor;outline-offset:2px}
+.mega-root .top-btns a.mega-archive-nav{display:grid;place-items:center}
