@@ -185,3 +185,28 @@ export const sendPaint = (roomId: string, word: string, color: number) =>
 export function inviteLink(roomId: string): string {
   return `${window.location.origin}/mega/room/${encodeURIComponent(roomId)}`;
 }
+
+export function getRoomCode(roomId: string) {
+  return rpc<{ code: string; expires_in_ms: number }>("mega_get_room_code", { _room: roomId, _token: tokenFor(roomId) });
+}
+
+export async function resolveRoomCode(raw: string): Promise<{ room_id: string } | { error: RoomError | "rate-limited" }> {
+  const code = raw.replace(/[\s-]/g, "").toUpperCase();
+  if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) return { error: "invalid" };
+  try {
+    const response = await fetch("/api/mega-room-code", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }), signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 429) return { error: "rate-limited" };
+    if (response.status === 400 || response.status === 404) return { error: "invalid" };
+    if (!response.ok) return { error: "offline" };
+    const result: { room_id?: unknown } = await response.json();
+    if (typeof result.room_id !== "string" || !/^[a-f0-9]{12}$/.test(result.room_id)) {
+      return { error: "offline" };
+    }
+    return { room_id: result.room_id };
+  } catch {
+    return { error: "offline" };
+  }
+}

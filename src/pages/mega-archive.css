@@ -5,3 +5,11 @@
 .mega-archive li a{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:3.25rem;border:1px solid currentColor;border-radius:.75rem;padding:.5rem 1rem;text-decoration:none}
 .mega-archive li a:focus-visible,.mega-archive li a:hover{outline:2px solid currentColor;outline-offset:2px}
 .mega-root .top-btns a.mega-archive-nav{display:grid;place-items:center}
+.mega-join form{display:grid;gap:.6rem;margin-top:1rem}
+.mega-join label{font-weight:700}
+.mega-join input{min-height:3rem;border:1px solid currentColor;border-radius:.65rem;background:var(--card);color:inherit;padding:.5rem .75rem;font-size:1.25rem;letter-spacing:.15em}
+.mega-join p{margin:0}
+.mega-root .room-code{white-space:nowrap;margin:0 .25rem;font-variant-numeric:tabular-nums}
+.mega-root .room-code strong{letter-spacing:.12em}
+.mega-root .tv-bar .room-code{flex:1 0 100%;text-align:center;font-weight:750;font-size:clamp(18px,3vh,30px)}
+.mega-root .room:has(.room-code){flex-wrap:wrap}

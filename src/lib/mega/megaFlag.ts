@@ -20,3 +20,7 @@ export function megaVotingCreationOn(): boolean {
 export function megaGuestCreationOn(): boolean {
   return megaRouteOn() && import.meta.env.VITE_MEGA_GUEST_CONTROLS === "on";
 }
+
+export function megaRoomCodesOn(): boolean {
+  return megaRouteOn() && import.meta.env.VITE_MEGA_ROOM_CODES === "on";
+}

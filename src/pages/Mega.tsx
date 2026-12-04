@@ -5,7 +5,7 @@ import { MegaProposalCard } from "@/components/mega/MegaProposalCard";
 import { sendCancelProposal } from "@/lib/mega/roomClient";
 import type { MegaGuestIdentity } from "@/components/mega/megaIdentityModel";
 import { useMegaRoomPaint } from "@/lib/mega/useMegaRoomPaint";
-import { Archive, Eraser, MousePointer2 } from "lucide-react";
+import { Archive, DoorOpen, Eraser, MousePointer2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "@/components/mega/mega.css";
 import "./mega-archive.css";
@@ -13,11 +13,11 @@ import { useMegaTvMode } from "@/components/mega/useMegaTvMode";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { MegaSettings } from "@/components/mega/MegaSettings";
 import { useGamePageTheme } from "@/hooks/useGamePageTheme";
-import { megaArchiveOn } from "@/lib/mega/megaFlag";
+import { megaArchiveOn, megaRoomCodesOn } from "@/lib/mega/megaFlag";
 import { MEGA_COLORS, MEGA_GROUP_COUNT } from "@/lib/mega/megaConfig";
 import { alpha, keyOf, moveWord } from "@/lib/mega/megaRules";
 import { MegaHintTray } from "@/components/mega/MegaHintTray";
-import { createRoom, inviteLink, joinRoom, pollRoom, sendGuess, sendProposal, sendVote, saveRoomAppearance, sendHint, sendMove, sendShuffle, setSoloRoomId, soloRoomId, previewLinkPending, previewLinkHandled, type MegaGroup, type RoomError, type RoomSnapshot } from "@/lib/mega/roomClient";
+import { createRoom, getRoomCode, inviteLink, joinRoom, pollRoom, sendGuess, sendProposal, sendVote, saveRoomAppearance, sendHint, sendMove, sendShuffle, setSoloRoomId, soloRoomId, previewLinkPending, previewLinkHandled, type MegaGroup, type RoomError, type RoomSnapshot } from "@/lib/mega/roomClient";
 
 /**
  * /mega — Mega Categories, the 8×8 sibling of Rainbow (3×3 Mini, 4×4 Rainbow).
@@ -183,6 +183,7 @@ function Mega({ roomId, solo, archiveSlug, onNewSolo }: { roomId: string; solo: 
   const tvExit = tv.exit;
   useEffect(() => { if (status === "missing" || status === "full" || status === "forbidden" || status === "unavailable") tvExit(); }, [status, tvExit]);
   const [copied, setCopied] = useState(false);
+  const [roomCode, setRoomCode] = useState<{ roomId: string; code: string; expiresAt: number } | null>(null);
   const [showLink, setShowLink] = useState(false);
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<{ msg: string; id: number } | null>(null);
@@ -726,6 +727,28 @@ function Mega({ roomId, solo, archiveSlug, onNewSolo }: { roomId: string; solo: 
     navigate(`/mega/room/${r.snapshot.room_id}`);
   }
 
+  useEffect(() => {
+    if (!megaRoomCodesOn() || !roomId || !inRoom || status !== "ok") return;
+    let canceled = false;
+    let timer: number | undefined;
+    const refresh = async () => {
+      const response = await getRoomCode(roomId);
+      if (canceled) return;
+      if ("code" in response && response.expires_in_ms > 0) {
+        setRoomCode({ roomId, code: response.code, expiresAt: Date.now() + response.expires_in_ms });
+        timer = window.setTimeout(refresh, response.expires_in_ms + 500);
+      } else {
+        setRoomCode(null);
+      }
+    };
+    void refresh();
+    return () => { canceled = true; window.clearTimeout(timer); };
+  }, [inRoom, roomId, status]);
+  const visibleRoomCode = megaRoomCodesOn() && roomCode?.roomId === roomId
+    && roomCode.expiresAt > Date.now() ? roomCode.code : null;
+  const roomCodeLabel = visibleRoomCode
+    ? <span className="room-code">Room code: <strong>{visibleRoomCode}</strong></span> : null;
+
   async function copyInvite() {
     if (!roomId) return;
     const link = inviteLink(roomId);
@@ -858,6 +881,7 @@ function Mega({ roomId, solo, archiveSlug, onNewSolo }: { roomId: string; solo: 
 
   const header = (
     <MegaHeader>
+      {megaRoomCodesOn() && !inRoom && <Link className="icon-btn mega-archive-nav" to="/mega/room" aria-label="Join a Room" title="Join a Room"><DoorOpen aria-hidden="true" /></Link>}
       {megaArchiveOn() && <Link className="icon-btn mega-archive-nav" to="/mega/archive" aria-label="Mega Archive" title="Mega Archive"><Archive aria-hidden="true" /></Link>}
       <button className="icon-btn" aria-label="Hints" onClick={openHints} disabled={!board || board.over}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" /></svg></button>
       <button className="icon-btn" aria-label="How to play" onClick={openHelp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9.5" /><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 3.9" /><circle cx="12" cy="17.3" r=".6" fill="currentColor" /></svg></button>
@@ -870,6 +894,7 @@ function Mega({ roomId, solo, archiveSlug, onNewSolo }: { roomId: string; solo: 
   // Full screen keeps only a labelled Hint lightbulb and a visible Exit, beside the board.
   const tvBar = (
     <div className="tv-bar">
+      {roomCodeLabel}
       <button className="tv-hint" onClick={openHints} disabled={!board || board.over}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" /></svg>
         <span>Hint</span>
@@ -903,6 +928,7 @@ function Mega({ roomId, solo, archiveSlug, onNewSolo }: { roomId: string; solo: 
           <bdi>{p.appearance?.name ?? p.name}</bdi>{p.you ? " (you)" : ""}
         </span></span>
       ))}{status === "offline" ? " · Reconnecting…" : ""}</div>
+      {roomCodeLabel}
       <button className="pill small" onClick={copyInvite} disabled={!roomId}>{copied ? "Copied!" : "Copy Invite Link"}</button>
     </div>
   );
