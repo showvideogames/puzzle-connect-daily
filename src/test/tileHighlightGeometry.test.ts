@@ -415,8 +415,13 @@ describe("tile highlight geometry", () => {
     expect(tile).toMatch(/animation:\s*none;/);
     expect(tile).toContain("var(--rainbow-shift-x)");
     const owners = rules.filter((r) => /animation:\s*rainbow-shift-shared\b/.test(r.body)).map((r) => r.selector);
-    expect(owners).toEqual([host]);
-    expect(clock.map((r) => r.selector)).toContain(host);
+    const megaHost = "[data-rainbow-clock]";
+    expect(owners).toEqual([host, megaHost]);
+    expect(clock.map((r) => r.selector)).toEqual(expect.arrayContaining([host, megaHost]));
+    const megaTile = clock.find((r) => r.selector === `${megaHost} .rainbow-tile`)?.body ?? "";
+    expect(megaTile).toMatch(/animation:\s*none;/);
+    expect(megaTile).toContain("var(--rainbow-shift-x)");
+    expect(read("pages/Mega.tsx")).toContain('data-rainbow-clock={rainbowAnimated ? "" : undefined}');
   });
 
   it("only board tiles join the clock, so other Rainbow elements keep their own animation", () => {
