@@ -25,6 +25,7 @@ import { OnboardingGate } from "@/components/OnboardingGate";
 import { AppIconSync } from "@/components/AppIconSync";
 import { socialBetaOn } from "@/components/social/socialFlag";
 import { communityPuzzlesOn } from "@/lib/communityFlag";
+import { megaArchiveOn, megaRouteOn } from "@/lib/mega/megaFlag";
 
 // Dev-only visual fixtures. import.meta.env.DEV is statically false in a
 // production build, so this lazy import (and the whole fixture module) is
@@ -45,6 +46,10 @@ const Community = communityPuzzlesOn() ? lazy(() => import("./pages/Community.ts
 const MyPuzzles = lazy(() => import("./pages/MyPuzzles.tsx"));
 // Its private admin curation page, under the same flag.
 const AdminCommunity = communityPuzzlesOn() ? lazy(() => import("./pages/AdminCommunity.tsx")) : null;
+// Mega Categories 8×8 with co-op rooms (lib/mega/megaFlag.ts): on only where
+// VITE_MEGA_ROUTE is "on" and the 0016 mega room store is applied.
+const Mega = megaRouteOn() ? lazy(() => import("./pages/Mega.tsx")) : null;
+const MegaArchive = megaArchiveOn() ? lazy(() => import("./pages/MegaArchive.tsx")) : null;
 
 const queryClient = new QueryClient();
 
@@ -69,6 +74,14 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="/mini" element={<MiniDaily />} />
           <Route path="/mini/archive" element={<MiniArchive />} />
           <Route path="/mini/archive/:puzzleId" element={<MiniArchivePuzzle />} />
+          {Mega && (
+            <>
+              <Route path="/mega" element={<Suspense fallback={null}><Mega /></Suspense>} />
+              {MegaArchive && <Route path="/mega/archive" element={<Suspense fallback={null}><MegaArchive /></Suspense>} />}
+              {MegaArchive && <Route path="/mega/archive/:archiveSlug" element={<Suspense fallback={null}><Mega /></Suspense>} /> }
+              <Route path="/mega/room/:roomId" element={<Suspense fallback={null}><Mega /></Suspense>} />
+            </>
+          )}
           {/* Unlisted playtesting area — never linked from normal nav, kept
               out of search indexes via SEO's noIndex (see BetaLibrary/
               BetaPuzzle). No login, no admin gate: unlisted, not secret. */}

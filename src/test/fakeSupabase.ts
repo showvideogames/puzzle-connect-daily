@@ -2080,8 +2080,8 @@ export class FakeSupabase {
         user_id: userId,
         device_id: deviceId,
         format,
-        current_streak: 1,
-        longest_streak: 1,
+        current_streak: won ? 1 : 0,
+        longest_streak: won ? 1 : 0,
         last_played_date: today,
         updated_at: new Date().toISOString(),
       });

@@ -1,0 +1,55 @@
+.mega-identity{color:#253044;background:#fff;border:1px solid #d8dce5;border-radius:16px;padding:12px;font:inherit;max-inline-size:25rem}
+.mega-identity *, .mega-identity *::before, .mega-identity *::after{box-sizing:border-box}
+.mega-identity__row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
+.mega-identity__avatar{display:grid;place-items:center;background:#f0f3fa;border-radius:50%;width:40px;height:40px;font-size:22px;overflow:hidden}
+.mega-identity__avatar img{width:100%;height:100%;object-fit:cover}
+.mega-identity__name{overflow-wrap:anywhere}
+.mega-identity button{font:inherit;font-weight:650;border:1px solid #cbd2e2;border-radius:10px;padding:6px 12px;min-height:44px;color:#253044;background:#fff;cursor:pointer}
+.mega-identity button[type=submit]{background:#334c8b;border-color:#334c8b;color:#fff}
+.mega-identity form{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #d8dce5}
+.mega-identity input:not([type=radio]){font:inherit;color:#253044;background:#fff;border:1px solid #cbd2e2;border-radius:10px;min-height:44px;padding:8px 10px;min-width:0}
+.mega-identity fieldset{border:0;margin:0;padding:0;min-inline-size:0}
+.mega-identity legend{padding:0 0 6px;font-weight:650}
+.mega-identity__options{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.mega-identity__options label{position:relative;display:grid;min-block-size:44px;min-inline-size:44px;place-items:center;border:1px solid #d8dce5;border-radius:9px;cursor:pointer;font-size:24px;background:#fff}
+.mega-identity__options label:has(input:checked){background:#e9efff;border:2px solid #334c8b}
+.mega-identity__options label:has(input:focus-visible),.mega-identity :focus-visible{outline:2px solid #334c8b;outline-offset:3px}
+.mega-identity__options input,.mega-identity__sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mega-identity__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.mega-identity [role=alert]{color:#a22228;margin:0}
+
+.mega-identity__row button{font-size:14px;white-space:normal}
+.mega-identity__options label:has(input:disabled){opacity:.4;cursor:not-allowed}
+@media (max-width:390px){
+  .mega-identity__row{grid-template-columns:34px minmax(0,1fr);gap:6px 8px}
+  .mega-identity__avatar{width:34px;height:34px}
+  .mega-identity__row button{grid-column:1/-1;justify-self:stretch}
+}
+
+.mega-identity__options .mega-identity__avatar{width:34px;height:34px}
+.mega-room-player{display:inline-flex;align-items:center;gap:.25em;vertical-align:middle}
+.mega-room-player .mega-identity__avatar{width:20px;height:20px;font-size:12px;flex:none}
+.mega-root .proposal.mega-proposal-card{padding:12px 14px}
+.mega-root .proposal .mega-proposal-card__author{
+  display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;text-align:left;
+}
+.mega-root .proposal .mega-proposal-card__author h2{margin:0;font-size:15px;line-height:1.2;overflow-wrap:anywhere;font-weight:600}
+.mega-root .proposal .mega-proposal-card__author h2 bdi{font-weight:850}
+.mega-root .proposal .mega-proposal-card__author .mega-identity__avatar{width:36px;height:36px;flex:none;color:#253044}
+
+.mega-root .proposal.mega-proposal-card{
+  position:fixed;inset:auto;margin:0;left:var(--proposal-x,50%);top:var(--proposal-y,50%);
+  transform:translate(-50%,-50%);inline-size:min(432px,calc(100% - 24px));
+  block-size:max-content;max-block-size:calc(100dvh - 24px);overflow:auto;z-index:51;
+}
+.mega-root dialog.mega-proposal-card::backdrop{background:var(--overlay)}
+.mega-root .proposal.mega-proposal-card .mega-proposal-card__author{padding-inline:34px}
+.mega-root .mega-proposal-card__minimize{
+  position:absolute;inset:6px 6px auto auto;display:grid;place-items:center;width:40px;height:40px;
+  padding:0;border:0;border-radius:50%;color:var(--slate);background:transparent;font-size:24px;line-height:1;
+}
+.mega-root .mega-proposal-card__minimize:hover{background:var(--btn2-bg)}
+.mega-root .mega-proposal-reopen{
+  position:fixed;inset:max(60px,env(safe-area-inset-top)) 12px auto auto;z-index:51;
+}
+.mega-root .proposal.mega-proposal-card .proposal-actions .pill{min-height:44px}
