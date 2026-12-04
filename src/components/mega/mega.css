@@ -1,0 +1,211 @@
+/*
+ * Mega Categories (/mega) — ported from the approved 8×8 prototype
+ * (prototypes/mega-categories, incl. its 2026-12-02 short-phone polish).
+ * Everything is scoped under .mega-root so no other page is affected.
+ * Fonts are the app's bundled Inter Variable / Nunito Sans Variable (no web-font requests).
+ */
+.mega-root{
+  --bg:#fff; --ink:#272623; --slate:#65625c; --divider:#e8e8e8; --card:#fff;
+  --tile-bg:#fff; --tile-border:#dedede; --tile-ink:#272623;
+  --tile-shadow:0 1px 2px rgba(0,0,0,.05),0 3px 8px rgba(0,0,0,.06);
+  --sel-bg:#3e3832; --sel-ink:#fffdf9;
+  --btn2-bg:#ededed; --btn2-ink:#272623;
+  --dot-on:#272623; --dot-off:#e6e4df;
+  --toast-bg:#272623; --toast-ink:#fffdf9; --overlay:rgba(39,38,35,.28);
+  --purple-a:#a78bfa; --purple-b:#8b5cf6;
+  --g-ink:#272623;
+  --c1:#F6D968; --c2:#F4B26C; --c3:#8DCC93; --c4:#69C4B4; --c5:#7DB9DE; --c6:#AE97E3; --c7:#F0A3C6; --c8:#EB7D73;
+  --rb-bar:linear-gradient(to right,#f97316,#eab308,#22c55e,#3b82f6,#a855f7);
+  --tile-font:"Inter Variable",Inter,system-ui,sans-serif;
+  --text-font:"Nunito Sans Variable","Nunito Sans",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);min-height:100svh;
+  font:16px/1.45 var(--text-font);overflow-x:clip;-webkit-tap-highlight-color:transparent;
+}
+/* Keep TV dark locally; do not change the page or stored theme. */
+html.dark .mega-root,.mega-root.is-tv{
+  color-scheme:dark;
+  --bg:#161a20; --ink:#e8e4dc; --slate:#9a968e; --divider:#2a2f37; --card:#1d2129;
+  --tile-bg:linear-gradient(145deg,#2c2933,#232029); --tile-border:rgba(255,255,255,.07); --tile-ink:#e6e7fb;
+  --tile-shadow:0 6px 16px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.05);
+  --sel-bg:#dfdad0; --sel-ink:#161a20; --btn2-bg:#282d35; --btn2-ink:#e8e4dc;
+  --dot-on:#e8e4dc; --dot-off:#353a43; --toast-bg:#e8e4dc; --toast-ink:#161a20; --overlay:rgba(0,0,0,.55);
+}
+.mega-root,.mega-root *{box-sizing:border-box;min-width:0}
+.mega-root [hidden]{display:none!important}
+.mega-root button{font:inherit;color:inherit;cursor:pointer}
+.mega-root .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mega-root .top{border-bottom:1px solid var(--divider);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.mega-root .top-in{max-width:780px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding-block:8px}
+.mega-root .mark{font:900 27px/0.9 var(--text-font);letter-spacing:-.02em;margin:0;display:flex;flex-direction:column}
+.mega-root .mark .l1 span:nth-child(1){color:#ef4b43}.mega-root .mark .l1 span:nth-child(2){color:#f5921f}.mega-root .mark .l1 span:nth-child(3){color:#2fb15a}.mega-root .mark .l1 span:nth-child(4){color:#2b8fe6}
+.mega-root .mark .l2{background:linear-gradient(90deg,#2b8fe6,#6a5cf0 55%,#a43fe3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mega-root .icon-btn{width:44px;height:44px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--slate)}
+.mega-root .icon-btn:hover{background:var(--btn2-bg)}
+.mega-root .icon-btn svg{width:26px;height:26px}
+.mega-root .wrap{max-width:780px;margin:0 auto;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+.mega-root .note{margin:8px 0;text-align:center;font-size:14px;color:var(--slate)}
+.mega-root .note b{color:var(--ink);font-weight:700}
+.mega-root .rbkey{display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--rb-bar);vertical-align:middle;margin-right:4px}
+.mega-root .linkish{border:0;background:none;padding:0 2px;text-decoration:underline;text-underline-offset:2px;color:var(--slate);font-size:14px}
+.mega-root .stage{width:100%;max-width:min(760px,calc((100svh - 290px) * 1.5));min-width:min(100%,300px);margin:0 auto;position:relative;container-type:inline-size;--gap:3px}
+.mega-root .slot:not(:empty){margin-bottom:var(--gap)}
+.mega-root .grid{--tw:calc((100cqw - 7 * var(--gap)) / 8);--th:calc(var(--tw) * 1.15);display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:minmax(var(--th),auto);gap:var(--gap)}
+@media (min-width:600px){.mega-root .stage{--gap:7px}.mega-root .grid{--th:calc(var(--tw) * 0.68)}}
+.mega-root .tile{position:relative;border-radius:clamp(7px,1.6cqw,13px);border:1px solid var(--tile-border);background:var(--tile-bg);color:var(--tile-ink);box-shadow:var(--tile-shadow);font-family:var(--tile-font);font-weight:700;text-transform:uppercase;letter-spacing:.025em;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 2px;line-height:1.05;user-select:none;-webkit-user-select:none;transition:background-color .15s,color .15s,transform .1s;touch-action:manipulation}
+.mega-root .tile:active{transform:scale(.96)}
+.mega-root .tile .w{white-space:nowrap;display:block;letter-spacing:.025em}
+.mega-root .tile .w .h{display:block}.mega-root .tile .w .h::after{content:"-"}
+.mega-root .tile .w .t{display:block}
+.mega-root .tile.is-sel{background:var(--sel-bg);color:var(--sel-ink);border-color:var(--sel-bg)}
+/* Rainbow word: the same stripe on all 16, never a group color. */
+/* The exact Rainbow gradient lives in index.css. One stage clock keeps all
+   tiles in phase as the room reorders them. A painted tile keeps its paint. */
+.mega-root .tile.is-rbw:not([data-paint]){color:white}
+.mega-root .tile .rainbow-face{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.mega-root .tile.is-rbw .w{position:relative}
+.mega-root .tile.is-rbw:not([data-paint]) .w{text-shadow:0 1px 2px rgb(0 0 0/.65)}
+.mega-root .tile.is-rbw[data-paint] .rainbow-face{inset:auto 16% 3px;height:3px;border-radius:2px}
+.mega-root .tile.is-rbw.is-sel:not([data-paint]) .rainbow-face{box-shadow:inset 0 0 0 2px var(--sel-bg),inset 0 0 0 4px white}
+@media (prefers-reduced-motion:reduce){
+  .mega-root .tile .rainbow-face.rainbow-tile{animation:none;background-image:var(--rainbow-static-gradient);background-size:100% 100%}
+}
+@supports not (transition-behavior: allow-discrete){
+  /* Older browsers lack the registered shared property. Avoid per-tile phase
+     resets on those engines rather than showing unsynchronized motion. */
+  .mega-root .tile .rainbow-face.rainbow-tile{animation:none;background-image:var(--rainbow-static-gradient);background-size:auto}
+}
+.mega-root .tile:focus-visible,.mega-root .pill:focus-visible,.mega-root .spot:focus-visible,.mega-root .icon-btn:focus-visible,.mega-root .linkish:focus-visible{outline:3px solid #6a5cf0;outline-offset:2px}
+.mega-root .solved{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+.mega-root .bar{border-radius:clamp(7px,1.6cqw,12px);background:var(--c);color:var(--g-ink);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4px 6px;gap:2px}
+.mega-root .bar-t{font:700 clamp(11px,2.5cqw,18px)/1.1 var(--tile-font);text-transform:uppercase;letter-spacing:.03em;display:flex;align-items:center;gap:.35em;justify-content:center;flex-wrap:wrap}
+.mega-root .lvl{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:50%;background:rgba(255,255,255,.6);font-size:.78em;letter-spacing:0;flex:none}
+.mega-root .bar-a{font:600 clamp(10px,1.95cqw,14px)/1.2 var(--text-font);text-transform:uppercase;display:flex;flex-wrap:wrap;justify-content:center;gap:3px .3em}
+.mega-root .bar-a .m{white-space:nowrap}
+.mega-root .bar-a .dot::before{content:"·";margin-right:.3em}
+.mega-root .bar-a .rbw{font-weight:800;background:linear-gradient(var(--c),var(--c)) padding-box,var(--rb-bar) border-box;border-bottom:3px solid transparent}
+.mega-root .bar .by{font:600 11px/1.1 var(--text-font);opacity:.75;margin-top:3px}
+.mega-root .rbar{border-radius:clamp(7px,1.6cqw,12px);background:var(--rb-bar);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.28);text-align:center;padding:8px 10px;min-height:var(--th)}
+.mega-root .rbar .bar-t{font-size:clamp(13px,3cqw,22px)}
+.mega-root .rbar .bar-a{font-size:clamp(10.5px,2.1cqw,15px);margin-top:3px}
+.mega-root .room{border:2px solid transparent;border-radius:14px;background:linear-gradient(var(--card),var(--card)) padding-box,var(--rb-bar) border-box;padding:8px 10px 8px 12px;display:flex;align-items:center;gap:10px}
+.mega-root .room .t{flex:1;font-size:14px;line-height:1.3}
+.mega-root .room .t strong{display:block;font-size:16px}
+.mega-root .status{min-height:36px;display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 6px;font-size:15px;color:var(--slate);flex-wrap:wrap}
+.mega-root .dots{display:flex;gap:6px}
+.mega-root .dots i{width:13px;height:13px;border-radius:50%;background:var(--dot-on);transition:background-color .3s}
+.mega-root .dots i.off{background:var(--dot-off)}
+.mega-root .controls{display:flex;gap:8px;justify-content:center}
+.mega-root .pill{border:0;border-radius:999px;min-height:48px;padding:0 18px;font-weight:700;font-size:16px;background:var(--btn2-bg);color:var(--btn2-ink);flex:1 1 0;max-width:170px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 2px 6px rgba(0,0,0,.05)}
+.mega-root .pill:disabled{opacity:.45;cursor:default}
+.mega-root .pill.go{background:linear-gradient(135deg,var(--purple-a),var(--purple-b));color:#fff}
+.mega-root .pill.go:disabled{opacity:.4}
+.mega-root .pill.solid{background:var(--ink);color:var(--bg);max-width:none}
+.mega-root .pill.small{min-height:36px;padding:0 14px;font-size:14px;flex:none}
+.mega-root .spot-row{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.mega-root .spot{border:2px solid transparent;border-radius:999px;min-height:44px;padding:0 18px;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--rb-bar) border-box;font-weight:700;font-size:15px}
+.mega-root .ended{margin:24px auto;max-width:420px;text-align:center;display:grid;gap:12px;justify-items:center}
+.mega-root .ended h2{margin:0;font:800 22px/1.2 var(--tile-font)}
+.mega-root .results{margin:18px auto 0;max-width:520px;border:1px solid var(--divider);border-radius:20px;background:var(--card);padding:18px 16px;display:grid;gap:12px;justify-items:center;text-align:center}
+.mega-root .results h2{margin:0;font:800 30px/1.05 var(--tile-font);letter-spacing:-.02em}
+.mega-root .results p{margin:0;color:var(--slate)}
+.mega-root .results .nw{white-space:nowrap}
+.mega-root .rgrid{display:grid;grid-template-columns:repeat(8,14px);gap:3px}
+.mega-root .rgrid i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.18)}
+.mega-root .results .acts{display:grid;gap:10px;width:100%}
+.mega-root .toast{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:20;background:var(--toast-bg);color:var(--toast-ink);border-radius:999px;padding:9px 16px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.mega-root .sheet-bg{position:fixed;inset:0;background:var(--overlay);z-index:50;display:grid;place-items:center;padding:16px}
+.mega-root .sheet{background:var(--card);color:var(--ink);border-radius:20px;max-width:440px;width:100%;max-height:calc(100svh - 32px);overflow:auto;padding:20px 20px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.mega-root .sheet h2{margin:0 0 8px;font:800 22px/1.15 var(--tile-font)}
+.mega-root .sheet h3{margin:16px 0 6px;font-size:16px;font-weight:800}
+.mega-root .sheet p,.mega-root .sheet li{font-size:15px;margin:0 0 6px}
+.mega-root .sheet ul{padding-left:20px;margin:0;list-style:disc}
+.mega-root .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mega-root .legend div{display:flex;align-items:center;gap:8px;border-radius:10px;padding:6px 8px;color:var(--g-ink);font-weight:700;font-size:14px}
+.mega-root .legend .lvl{font-family:var(--tile-font)}
+.mega-root .sheet .close-row{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+@media (max-width:599px){.mega-root .tile .w{letter-spacing:0}.mega-root .status{font-size:14px}.mega-root .pill{padding:0 10px;font-size:15px}.mega-root .dots{gap:5px}.mega-root .dots i{width:11px;height:11px}}
+@media (prefers-reduced-motion:reduce){.mega-root .tile,.mega-root .dots i{transition:none}}
+
+/* Every unsolved tile, including a Rainbow word, can be arranged. */
+.mega-root .tile{touch-action:none;cursor:grab}
+.mega-root .tile[data-paint]{background:var(--paint);color:var(--g-ink)}
+.mega-root .tile[data-paint].is-sel{box-shadow:inset 0 0 0 2px var(--sel-bg),inset 0 0 0 4px var(--sel-ink)}
+.mega-root .paint-row{display:flex;gap:4px;justify-content:center;margin:8px auto 0;max-width:440px}
+.mega-root .paint-tool{display:grid;place-items:center;flex:1 1 28px;max-width:40px;min-height:36px;border:2px solid transparent;padding:0;border-radius:8px;background:var(--btn2-bg);color:var(--btn2-ink)}
+.mega-root .paint-tool svg{width:17px;height:17px}
+.mega-root .paint-tool.swatch{background:var(--paint)}
+.mega-root .paint-tool[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--bg)}
+.mega-root .paint-tool:focus-visible{outline:2px dashed var(--ink);outline-offset:2px}
+.mega-root .tile.is-lifted{cursor:grabbing;pointer-events:none;box-shadow:0 14px 28px -8px rgb(0 0 0/.30),0 6px 12px -4px rgb(0 0 0/.18);will-change:transform}
+
+/* Header buttons (Hints, How to play), the shared hints panel, and the hint sheet. */
+.mega-root .top-btns{display:flex;gap:4px;align-items:center}
+.mega-root .icon-btn:disabled{opacity:.35}
+.mega-root .hints{margin:0 auto 8px;max-width:640px;display:flex;flex-direction:column;gap:8px}
+.mega-root .mega-hint-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.mega-root .mega-word-hint-chip{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:4px 10px;border-radius:8px;background:var(--picture-hint-color,var(--slate));color:white;font-size:.85rem;font-weight:600;text-align:center;text-transform:uppercase;text-shadow:0 1px 2px rgb(0 0 0/.65)}
+/* Mega stores --card as a full CSS color; Rainbow stores HSL components.
+   Use the same 9% tint treatment without wrapping Mega's token in hsl(). */
+.mega-root .picture-hint-chip{--picture-hint-center:color-mix(in srgb,var(--picture-hint-color) 9%,var(--card))}
+.mega-root .picture-hint-content{font-size:clamp(1rem,4.8vw,1.5rem);white-space:nowrap}
+.mega-root .hint-opts{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.mega-root .hint-opts .pill{max-width:none;flex:none}
+.mega-root .hint-opts p{margin:0 0 6px;font-size:14px;color:var(--slate)}
+
+/* Full screen (TV) mode, after CrossPuns: the board fills the screen. The normal top bar is hidden;
+   a rail beside the board (below it on squarer screens) keeps a labelled Hint lightbulb, a visible
+   Exit full screen and every game control. Mega.tsx sizes the board to the limiting screen
+   dimension. Normal play is unchanged, and no motion is added. */
+@media (max-width:699px),(max-height:499px){.mega-root .tv-btn{display:none}}
+.mega-root.is-tv{--tv-pad:clamp(10px,1.8vmin,28px);position:fixed;inset:0;z-index:60;height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.mega-root.is-tv .wrap{flex:1 1 auto;min-height:0;width:100%;max-width:none;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--tv-pad);padding:max(var(--tv-pad),env(safe-area-inset-top,0px)) max(var(--tv-pad),env(safe-area-inset-right,0px)) max(var(--tv-pad),env(safe-area-inset-bottom,0px)) max(var(--tv-pad),env(safe-area-inset-left,0px))}
+.mega-root.is-tv .note{display:none}
+.mega-root.is-tv .stage{flex:none;width:var(--tv-w,100%);max-width:none;min-width:0;margin:0}
+@media (min-width:600px){.mega-root.is-tv .stage{--gap:clamp(7px,calc(.7vw - 3px),14px)}}
+.mega-root .tv-rail{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:clamp(8px,1.3vh,16px);width:min(100%,760px);max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:3px}
+.mega-root .tv-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.mega-root .tv-bar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;font-weight:800;font-size:clamp(15px,1.7vh,20px);white-space:nowrap;flex:1 1 auto}
+.mega-root .tv-bar svg{width:22px;height:22px;flex:none}
+.mega-root .tv-hint{border:2px solid var(--divider);background:var(--card);color:var(--ink)}
+.mega-root .tv-hint:disabled{opacity:.45;cursor:default}
+.mega-root .tv-exit{border:0;background:var(--ink);color:var(--bg)}
+.mega-root .tv-bar button:focus-visible{outline:3px solid #6a5cf0;outline-offset:2px}
+/* Keep the Hint keyboard indicator visible without the purple accent. */
+.mega-root .tv-bar .tv-hint:focus-visible,.mega-root.is-tv .sheet[aria-labelledby="mega-hint-title"] .pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.mega-root.is-tv .status,.mega-root.is-tv .hints,.mega-root.is-tv .paint-row,.mega-root.is-tv .spot-row,.mega-root.is-tv .results{margin:0}
+.mega-root.is-tv .room{flex-wrap:wrap}
+.mega-root.is-tv .room .t{font-size:clamp(14px,1.6vh,20px)}
+.mega-root.is-tv .room .t strong{font-size:clamp(16px,2vh,24px)}
+.mega-root.is-tv .bar-t{font-size:clamp(13px,2.3cqw,34px)}
+.mega-root.is-tv .bar-a{font-size:clamp(11px,1.75cqw,26px)}
+.mega-root.is-tv .bar .by{font-size:clamp(11px,1.2cqw,18px)}
+.mega-root.is-tv .rbar .bar-t{font-size:clamp(14px,2.6cqw,38px)}
+.mega-root.is-tv .rbar .bar-a{font-size:clamp(12px,1.9cqw,28px)}
+.mega-root.is-tv .status{font-size:clamp(15px,1.9vh,26px)}
+.mega-root.is-tv .dots{gap:clamp(6px,.8vh,12px)}
+.mega-root.is-tv .dots i{width:clamp(12px,1.6vh,22px);height:clamp(12px,1.6vh,22px)}
+.mega-root.is-tv .controls{gap:8px}
+.mega-root.is-tv .pill{min-height:clamp(48px,5.6vh,72px);font-size:clamp(16px,2vh,26px);max-width:none}
+.mega-root.is-tv .pill.small{min-height:clamp(36px,4vh,48px);font-size:clamp(14px,1.6vh,20px);flex:none}
+.mega-root.is-tv .paint-row{max-width:none;flex-wrap:wrap}
+.mega-root.is-tv .paint-tool{min-height:clamp(36px,4vh,48px)}
+.mega-root.is-tv .spot{min-height:clamp(44px,4.6vh,60px);font-size:clamp(15px,1.8vh,22px)}
+.mega-root.is-tv .toast{font-size:clamp(15px,2vh,28px);padding:.6em 1.1em}
+.mega-root.is-tv .hints{max-width:none;font-size:clamp(14px,1.7vh,22px)}
+.mega-root.is-tv .results{max-width:none;width:100%;padding:14px 12px}
+@media (min-aspect-ratio:6/5){
+  .mega-root.is-tv .wrap{flex-direction:row}
+  .mega-root .tv-rail{flex:0 0 clamp(220px,19vw,380px);width:auto}
+  /* centred, but still scrollable from the top if a short screen overflows */
+  .mega-root .tv-rail>:first-child{margin-top:auto}.mega-root .tv-rail>:last-child{margin-bottom:auto}
+  .mega-root.is-tv .controls{flex-direction:column}
+}
+
+/* Co-op vote is a compact, non-blocking popup. Selection stays private. */
+.mega-root .proposal{position:fixed;inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;max-width:432px;margin:0 auto;z-index:40;padding:12px;border:1px solid var(--divider);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 10px 30px rgb(0 0 0/.2);text-align:center}
+.mega-root .proposal h2{font-size:17px;margin:0 0 6px}
+.mega-root .proposal ul{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.mega-root .proposal li{border-radius:7px;padding:4px 7px;background:var(--tile-bg);color:var(--tile-ink);border:1px solid var(--tile-border);font-weight:700;overflow-wrap:anywhere}
+.mega-root .proposal p{font-size:13px;color:var(--slate);margin:4px 0 0}
+.mega-root .proposal-actions{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.mega-root .proposal-actions .pill{min-height:40px}

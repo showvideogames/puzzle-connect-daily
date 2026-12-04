@@ -57,7 +57,10 @@
     "e2e:db:release": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-community-release.ts",
     "e2e:db:v2": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-community-v2.ts",
     "e2e:db:my-puzzles": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-my-puzzles.ts",
-    "e2e:db:my-puzzles-rename-copy": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-my-puzzles-rename-copy.ts"
+    "e2e:db:my-puzzles-rename-copy": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-my-puzzles-rename-copy.ts",
+    "e2e:db:mega": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/verify-mega-rooms.ts",
+    "e2e:seed:mega": "tsx --tsconfig e2e/tsconfig.json e2e/scripts/seed-mega.ts",
+    "e2e:mega:app": "VITE_MEGA_ROUTE=on vite build --mode e2e --outDir dist-e2e-mega && vite preview --outDir dist-e2e-mega --host 127.0.0.1 --port 5293 --strictPort"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

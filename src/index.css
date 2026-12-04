@@ -557,6 +557,16 @@ html {
     animation: none;
     background-position: var(--rainbow-shift-x) 50%;
   }
+
+  /* Mega has its own drag/positioning markup. Opt into the same board
+     clock explicitly without putting an animation on each of its 16 tiles. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-rainbow-clock] { animation: rainbow-shift-shared 3s ease-in-out infinite; }
+    [data-rainbow-clock] .rainbow-tile {
+      animation: none;
+      background-position: var(--rainbow-shift-x) 50%;
+    }
+  }
 }
 
 /* "Rainbow Animation" setting off — its own static treatment (not the
