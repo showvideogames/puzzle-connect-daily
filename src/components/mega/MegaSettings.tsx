@@ -35,6 +35,7 @@ export function MegaSettings({ rainbowAnimated, onRainbowAnimationChange }: {
                 onCheckedChange={onRainbowAnimationChange}
               />
             </div>
+            <a className="mt-5 inline-block text-sm underline text-muted-foreground" href="https://www.rainbowcategories.com/privacy">Privacy</a>
           </Dialog.Content>
         </div>
       </Dialog.Portal>
