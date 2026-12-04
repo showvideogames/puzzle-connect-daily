@@ -14,7 +14,6 @@ export default function Privacy() {
       <main className="w-full max-w-[700px] px-4 space-y-6 text-sm leading-relaxed">
         <header>
           <h1 className="text-2xl font-bold tracking-tight">Sting Ray Games Privacy Notice</h1>
-          <p className="text-xs text-muted-foreground mt-1">Last updated: December 4, 2026</p>
         </header>
 
         <p>Sting Ray Games makes daily puzzle games. This notice describes the information our games may use. What is collected depends on the game, its features, and your settings.</p>
@@ -26,6 +25,11 @@ export default function Privacy() {
         <p><strong>Tools our games may use.</strong> We may use Vercel to host the games; Supabase to store game and account data; WorkOS and Google Sign-In to sign you in; PostHog and Google Analytics through the Google tag to understand visits and gameplay; Google Fonts to display type; and Cloudflare Turnstile to reduce spam. These tools may receive technical details such as browser or device information, an IP address, or the page visited, depending on how they are used. Cookies and browser storage may help remember settings, keep you signed in, or measure use.</p>
 
         <p><strong>Privacy questions.</strong> You can find any available privacy choices in the game or your browser settings. To ask about access, corrections, or deletion, contact <a className="underline hover:text-foreground" href="mailto:SamWestGames@gmail.com">SamWestGames@gmail.com</a>.</p>
+        <p><strong>Changes.</strong> We may update this notice from time to time. Updates will be posted on this page with a new effective date.</p>
+
+        <p><strong>Do Not Track.</strong> Our games may not respond to browser &quot;Do Not Track&quot; signals.</p>
+
+        <p>Effective December 4, 2026.</p>
       </main>
       <SiteFooter />
     </div>
