@@ -11,5 +11,9 @@
 .mega-join p{margin:0}
 .mega-root .room-code{white-space:nowrap;margin:0 .25rem;font-variant-numeric:tabular-nums}
 .mega-root .room-code strong{letter-spacing:.12em}
-.mega-root .tv-bar .room-code{flex:1 0 100%;text-align:center;font-weight:750;font-size:clamp(18px,3vh,30px)}
+.mega-root .tv-bar .room-code{flex:1 0 100%;text-align:center;font-weight:750;font-size:clamp(18px,3vh,30px);white-space:normal;margin:0}
+/* The TV rail is narrow: the code may drop below its label, but never splits or clips. */
+.mega-root .tv-bar .room-code strong{display:inline-block;white-space:nowrap}
+/* In TV Mode the large code above the controls is the one to read; don't repeat it in the room strip. */
+.mega-root.is-tv .room .room-code{display:none}
 .mega-root .room:has(.room-code){flex-wrap:wrap}
