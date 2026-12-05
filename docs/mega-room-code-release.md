@@ -1,6 +1,6 @@
 # Mega room codes: release candidate
 
-The host sees an eight-character, two-hour room code in the board and TV Mode. Guests enter it at /mega/room. Long invite links still work and never use this lookup or its limit. This change does not ship account/profile changes, alter puzzles, or require a paid service.
+The host sees an eight-character, two-hour room code in the board and TV Mode. Guests enter it at /mega/room; spaces, dashes and letter case are ignored, and a typed letter O, I or L is read as 0 or 1. Long invite links still work and never use this lookup or its limit. This change does not ship account/profile changes, alter puzzles, or require a paid service.
 
 Both the build flag VITE_MEGA_ROOM_CODES and server flag MEGA_ROOM_CODES_GATEWAY default off. Do not turn on the public flags from this draft. The old protected proof's shared budget is replaced, not reused. The gateway sees the address Vercel supplies, derives a rotating keyed network fingerprint, and does not send raw addresses to the database or log request bodies. IPv6 is grouped by /64; people on one Wi-Fi network share a generous retry allowance. Counters are cleaned in bounded batches after expiry as requests arrive. Ordinary accounts, including logged-out guests, cannot call the lookup function directly. The join function only returns the same opaque locator a long invite carries; it never creates a room seat or authenticates a player.
 
@@ -11,4 +11,4 @@ Both the build flag VITE_MEGA_ROOM_CODES and server flag MEGA_ROOM_CODES_GATEWAY
 4. Owner release lane: confirm backup, application rollback, no new spend, and the above receipt before applying any hosted change. Use the ordinary Git release path. Do not bundle room codes with profile work or replay the streak migration.
 5. To turn it off, remove both flags and return the public alias to the previous build if necessary. No destructive SQL is needed. Leave all existing room and player records in place.
 
-Focused local checks: node --test server/mega-room-code*.test.mjs. The SQL test uses an explicitly fictional minimal store; it is not a hosted permission review.
+Focused local checks: node --test server/mega-room-code*.test.mjs (CI also runs these as "Server tests") and npx vitest run src/test/megaRoomCode.test.ts. The SQL test uses an explicitly fictional minimal store; it is not a hosted permission review.

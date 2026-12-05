@@ -190,13 +190,29 @@ export function getRoomCode(roomId: string) {
   return rpc<{ code: string; expires_in_ms: number }>("mega_get_room_code", { _room: roomId, _token: tokenFor(roomId) });
 }
 
+/**
+ * Codes use Crockford's base 32 (no I, L, O or U), so a letter O typed for a zero, or
+ * I/L typed for a one, still means the same code. Spaces and dashes are ignored.
+ */
+export function normalizeRoomCode(raw: string): string {
+  return raw.replace(/[\s-]/g, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+}
+
+/** AbortSignal.timeout is missing before Safari 16 (and in jsdom): fall back to a controller. */
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 export async function resolveRoomCode(raw: string): Promise<{ room_id: string } | { error: RoomError | "rate-limited" }> {
-  const code = raw.replace(/[\s-]/g, "").toUpperCase();
+  const code = normalizeRoomCode(raw);
   if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) return { error: "invalid" };
   try {
     const response = await fetch("/api/mega-room-code", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code }), signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ code }), signal: timeoutSignal(8000),
     });
     if (response.status === 429) return { error: "rate-limited" };
     if (response.status === 400 || response.status === 404) return { error: "invalid" };
