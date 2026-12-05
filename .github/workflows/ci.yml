@@ -52,6 +52,12 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
 
+      # The room-code gateway and its SQL (in-process PGlite, fictional data)
+      # live outside src/, so Vitest above does not pick them up.
+      - name: Server tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test server/*.test.mjs
+
       - name: Build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build

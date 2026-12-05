@@ -25,7 +25,7 @@ import { OnboardingGate } from "@/components/OnboardingGate";
 import { AppIconSync } from "@/components/AppIconSync";
 import { socialBetaOn } from "@/components/social/socialFlag";
 import { communityPuzzlesOn } from "@/lib/communityFlag";
-import { megaArchiveOn, megaRouteOn } from "@/lib/mega/megaFlag";
+import { megaArchiveOn, megaRoomCodesOn, megaRouteOn } from "@/lib/mega/megaFlag";
 
 // Dev-only visual fixtures. import.meta.env.DEV is statically false in a
 // production build, so this lazy import (and the whole fixture module) is
@@ -49,6 +49,7 @@ const AdminCommunity = communityPuzzlesOn() ? lazy(() => import("./pages/AdminCo
 // Mega Categories 8×8 with co-op rooms (lib/mega/megaFlag.ts): on only where
 // VITE_MEGA_ROUTE is "on" and the 0016 mega room store is applied.
 const Mega = megaRouteOn() ? lazy(() => import("./pages/Mega.tsx")) : null;
+const MegaJoinRoom = megaRoomCodesOn() ? lazy(() => import("./pages/MegaJoinRoom.tsx")) : null;
 const MegaArchive = megaArchiveOn() ? lazy(() => import("./pages/MegaArchive.tsx")) : null;
 
 const queryClient = new QueryClient();
@@ -79,6 +80,7 @@ const router = createBrowserRouter(createRoutesFromElements(
               <Route path="/mega" element={<Suspense fallback={null}><Mega /></Suspense>} />
               {MegaArchive && <Route path="/mega/archive" element={<Suspense fallback={null}><MegaArchive /></Suspense>} />}
               {MegaArchive && <Route path="/mega/archive/:archiveSlug" element={<Suspense fallback={null}><Mega /></Suspense>} /> }
+              {MegaJoinRoom && <Route path="/mega/room" element={<Suspense fallback={null}><MegaJoinRoom /></Suspense>} />}
               <Route path="/mega/room/:roomId" element={<Suspense fallback={null}><Mega /></Suspense>} />
             </>
           )}

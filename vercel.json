@@ -81,7 +81,7 @@
       "destination": "/mini.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/"
     }
   ],

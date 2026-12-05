@@ -185,3 +185,44 @@ export const sendPaint = (roomId: string, word: string, color: number) =>
 export function inviteLink(roomId: string): string {
   return `${window.location.origin}/mega/room/${encodeURIComponent(roomId)}`;
 }
+
+export function getRoomCode(roomId: string) {
+  return rpc<{ code: string; expires_in_ms: number }>("mega_get_room_code", { _room: roomId, _token: tokenFor(roomId) });
+}
+
+/**
+ * Codes use Crockford's base 32 (no I, L, O or U), so a letter O typed for a zero, or
+ * I/L typed for a one, still means the same code. Spaces and dashes are ignored.
+ */
+export function normalizeRoomCode(raw: string): string {
+  return raw.replace(/[\s-]/g, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+}
+
+/** AbortSignal.timeout is missing before Safari 16 (and in jsdom): fall back to a controller. */
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
+export async function resolveRoomCode(raw: string): Promise<{ room_id: string } | { error: RoomError | "rate-limited" }> {
+  const code = normalizeRoomCode(raw);
+  if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) return { error: "invalid" };
+  try {
+    const response = await fetch("/api/mega-room-code", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }), signal: timeoutSignal(8000),
+    });
+    if (response.status === 429) return { error: "rate-limited" };
+    if (response.status === 400 || response.status === 404) return { error: "invalid" };
+    if (!response.ok) return { error: "offline" };
+    const result: { room_id?: unknown } = await response.json();
+    if (typeof result.room_id !== "string" || !/^[a-f0-9]{12}$/.test(result.room_id)) {
+      return { error: "offline" };
+    }
+    return { room_id: result.room_id };
+  } catch {
+    return { error: "offline" };
+  }
+}
